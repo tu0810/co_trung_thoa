@@ -9,6 +9,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { ACTIVE_STATUSES, PAY_KIND, PAY_METHOD, STATUS, dayStr, fmtDate, todayStr, vnd } from "@/lib/utils";
 import { orderMoney } from "@/lib/finance";
 import { addCustomerPayment, deleteCustomerPayment } from "@/app/actions/payments";
+import { deleteShift } from "@/app/actions/costs";
+import { ShiftForm } from "@/components/shift-form";
 import { Card } from "@/components/ui/card";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
@@ -21,7 +23,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const o = await prisma.order.findUnique({ where: { id }, include: { dishes: true, expenses: true, template: true, payments: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] }, shifts: { include: { worker: true } } } });
   if (!o) notFound();
-  const [dishes, calc] = await Promise.all([prisma.dish.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }), costCalculator()]);
+  const [dishes, calc, workers] = await Promise.all([
+    prisma.dish.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
+    costCalculator(),
+    prisma.worker.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+  ]);
 
   const estCost = Math.round(calc.perMam(o.dishes.map((d) => d.dishId)) * o.mamCount);
   const { revenue, cost, other, profit } = orderMoney(o, calc.perMam);
@@ -171,6 +177,22 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <MoneyInput name="amount" placeholder="Số tiền" required className="w-40" />
           <Button variant="outline">Thêm</Button>
         </form>
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <div className="flex justify-between font-semibold"><span>Công thợ cho cỗ này</span><span>{vnd(o.shifts.reduce((s, x) => s + x.amount, 0))}</span></div>
+        {o.shifts.length > 0 && (
+          <ul className="divide-y text-sm">
+            {o.shifts.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2 py-2">
+                <Link href={`/admin/nhan-cong/${s.workerId}`} className="text-leaf-700 underline">{s.worker.name}</Link>
+                <span className="ml-auto">{vnd(s.amount)}</span>
+                <form action={deleteShift}><input type="hidden" name="id" value={s.id} /><ConfirmButton message="Xóa công này?" size="sm" variant="ghost" className="text-brand-600">Xóa</ConfirmButton></form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ShiftForm workers={workers} orderId={o.id} resetKey={o.shifts.length} />
       </Card>
 
       <form action={deleteOrder}>
