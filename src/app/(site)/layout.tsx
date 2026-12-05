@@ -10,7 +10,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <>
       <header className="sticky top-0 z-10 border-b bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/" className="text-xl font-bold text-red-700">Cỗ Vĩnh Ninh</Link>
+          <Link href="/" className="text-xl font-bold text-red-700">Trung Thoa</Link>
           <nav className="flex flex-1 gap-4 text-sm">
             <Link href="/mon" className="hover:text-red-700">Món ăn</Link>
             <Link href="/mam" className="hover:text-red-700">Mâm cỗ mẫu</Link>
@@ -31,7 +31,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
       <footer className="border-t py-6 text-center text-sm text-slate-500">
-        Cỗ Vĩnh Ninh · Nấu cỗ trọn gói theo mâm
+        Trung Thoa · Nấu cỗ trọn gói theo mâm
       </footer>
     </>
   );

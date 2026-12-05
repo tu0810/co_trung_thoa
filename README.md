@@ -1,4 +1,4 @@
-# Cỗ Vĩnh Ninh – Web quản lý nấu cỗ thuê
+# Trung Thoa – Web quản lý nấu cỗ thuê
 
 Next.js 15 (App Router) · TypeScript · Tailwind v4 · UI kiểu shadcn · Prisma · NextAuth (ADMIN/USER) · Recharts.
 Khách đặt theo **số mâm**. Toàn bộ giao diện tiếng Việt.
@@ -23,7 +23,7 @@ Seed lại từ đầu: `npm run db:seed` (xoá sạch dữ liệu cũ).
 ## Dùng PostgreSQL thay SQLite
 
 1. `prisma/schema.prisma`: đổi `provider = "sqlite"` → `provider = "postgresql"`.
-2. `.env`: `DATABASE_URL="postgresql://user:pass@localhost:5432/covinhninh"`.
+2. `.env`: `DATABASE_URL="postgresql://user:pass@localhost:5432/trungthoa"`.
 3. `npm run setup`.
 
 (Prisma không cho đổi provider qua biến môi trường, nên phải sửa 1 dòng trong schema.)
