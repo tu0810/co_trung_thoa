@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
 import { mamByDay } from "@/lib/orders";
 import { supplierBalances } from "@/lib/purchases";
+import { MONEY_STATUSES, orderMoney } from "@/lib/finance";
 import { site } from "@/config/site";
 import { markCalled } from "@/app/actions/admin";
 import { ACTIVE_STATUSES, addDays, dayStr, debtOf, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
@@ -32,8 +33,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const by: By = sp.theo ?? "tuan";
 
   const orders = await prisma.order.findMany({
-    where: { status: { in: ACTIVE_STATUSES }, eventDate: { gte: toDay(tu), lte: toDay(den) } },
-    include: { dishes: true, expenses: true },
+    where: { status: { in: MONEY_STATUSES }, eventDate: { gte: toDay(tu), lte: toDay(den) } },
+    include: { dishes: true, expenses: true, shifts: true },
     orderBy: { eventDate: "asc" },
   });
   const calc = await costCalculator();
@@ -41,11 +42,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const rows = new Map<string, { label: string; revenue: number; cost: number; other: number; profit: number }>();
   let revenue = 0, cost = 0, other = 0, mam = 0;
   for (const o of orders) {
-    const r = o.pricePerMam * o.mamCount;
-    // Đơn đã chốt dùng giá vốn cố định; chưa chốt thì ước tính theo giá mới nhất
-    const c = o.lockedCost ?? Math.round(calc.perMam(o.dishes.map((d) => d.dishId)) * o.mamCount);
-    const e = o.expenses.reduce((s, x) => s + x.amount, 0);
-    revenue += r; cost += c; other += e; mam += o.mamCount;
+    // Đơn đã chốt dùng giá vốn cố định; đơn hủy chỉ tính tiền cọc giữ lại
+    const { revenue: r, cost: c, other: e } = orderMoney(o, calc.perMam);
+    revenue += r; cost += c; other += e; if (o.status !== "HUY") mam += o.mamCount;
     const k = bucket(o.eventDate, by);
     const row = rows.get(k) ?? { label: bucketLabel(k, by), revenue: 0, cost: 0, other: 0, profit: 0 };
     row.revenue += r; row.cost += c; row.other += e; row.profit += r - c - e;
@@ -166,7 +165,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         ))}
       </div>
       <p className="text-sm text-slate-500">
-        {orders.length} đơn (đã cọc + hoàn thành) · {mam} mâm · biên lãi {revenue ? Math.round((profit / revenue) * 100) : 0}%
+        {orders.filter((o) => o.status !== "HUY").length} đơn (đã cọc + hoàn thành) · {mam} mâm · biên lãi {revenue ? Math.round((profit / revenue) * 100) : 0}%
       </p>
 
       <Card className="p-4"><RevenueChart data={[...rows.values()]} /></Card>

@@ -46,6 +46,11 @@ export const STATUS: Record<string, { label: string; color: string }> = {
   HOAN_THANH: { label: "Hoàn thành", color: "bg-green-100 text-green-800" },
   HUY: { label: "Hủy", color: "bg-red-100 text-red-700" },
 };
+export const PAY_KIND: Record<string, string> = { COC: "Cọc", THANH_TOAN: "Thanh toán", HOAN: "Hoàn trả khách" };
+export const PAY_METHOD: Record<string, string> = { TIEN_MAT: "Tiền mặt", CHUYEN_KHOAN: "Chuyển khoản" };
+/** "11:30" hợp lệ thì giữ, không thì null */
+export const timeOrNull = (s: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : null);
+
 /** Trạng thái được tính là "đơn thật" (vào doanh thu & đi chợ) */
 export const ACTIVE_STATUSES = ["DA_COC", "HOAN_THANH"];
 

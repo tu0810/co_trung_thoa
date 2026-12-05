@@ -14,19 +14,22 @@ model User {
   name         String
   email        String   @unique
   passwordHash String
-  role         String   @default("USER") // ADMIN | USER
+  role         String   @default("USER") // ADMIN | STAFF (nhân viên) | USER (khách)
   createdAt    DateTime @default(now())
   orders       Order[]
 }
 
 model Ingredient {
-  id        String            @id @default(cuid())
-  name      String            @unique
-  unit      String // kg, con, lít, bó...
-  prices    IngredientPrice[]
-  dishes    DishIngredient[]
-  purchases PurchaseLine[]
-  createdAt DateTime          @default(now())
+  id          String            @id @default(cuid())
+  name        String            @unique
+  unit        String // kg, con, lít, bó...
+  prices      IngredientPrice[]
+  dishes      DishIngredient[]
+  purchases   PurchaseLine[]
+  stockCounts StockCount[]
+  trackStock  Boolean           @default(false) // đồ khô, để lâu: theo dõi tồn kho
+  wastePct    Int               @default(0) // % hao hụt sơ chế: lượng mua = định mức / (1 - wastePct/100)
+  createdAt   DateTime          @default(now())
 }
 
 // Giá nguyên liệu theo ngày (date = 00:00 UTC của ngày đó).
@@ -91,26 +94,29 @@ model MamTemplateDish {
 }
 
 model Order {
-  id           String         @id @default(cuid())
+  id           String            @id @default(cuid())
   customerName String
   phone        String
   eventDate    DateTime // ngày tổ chức (00:00 UTC)
+  eventTime    String? // giờ ăn "HH:MM"
   location     String
   mamCount     Int
   pricePerMam  Int // giá bán/mâm (cố định khi tạo/chốt)
-  deposit      Int            @default(0) // tiền cọc
-  paid         Int            @default(0) // đã thanh toán thêm (ngoài cọc)
-  status       String         @default("BAO_GIA") // BAO_GIA | DA_COC | HOAN_THANH | HUY
+  deposit      Int               @default(0) // tổng tiền cọc, tự tính từ payments
+  paid         Int               @default(0) // tổng thanh toán thêm, tự tính từ payments (đã trừ hoàn trả)
+  status       String            @default("BAO_GIA") // BAO_GIA | DA_COC | HOAN_THANH | HUY
   note         String?
   lockedCost   Int? // giá vốn (tiền hàng) chốt tại thời điểm chốt đơn
   lockedAt     DateTime?
   templateId   String?
-  template     MamTemplate?   @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  template     MamTemplate?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
   userId       String?
-  user         User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   dishes       OrderDish[]
   expenses     OrderExpense[]
-  createdAt    DateTime       @default(now())
+  payments     CustomerPayment[]
+  shifts       WorkShift[]
+  createdAt    DateTime          @default(now())
 
   @@index([eventDate])
 }
@@ -185,4 +191,99 @@ model SupplierPayment {
   createdAt  DateTime @default(now())
 
   @@index([date])
+}
+
+// ---------- Thu tiền khách ----------
+// kind: COC (cọc), THANH_TOAN, HOAN (hoàn trả khách: ghi số dương, tính trừ)
+model CustomerPayment {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  date      DateTime
+  amount    Int
+  kind      String   @default("THANH_TOAN")
+  method    String   @default("TIEN_MAT") // TIEN_MAT | CHUYEN_KHOAN
+  note      String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+// ---------- Chi phí chung (không thuộc đơn nào) ----------
+model Expense {
+  id        String   @id @default(cuid())
+  date      DateTime
+  category  String
+  amount    Int
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+// ---------- Nhân công ----------
+model Worker {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  phone       String?
+  dailyRate   Int             @default(0) // tiền công mặc định một buổi
+  openingDebt Int             @default(0) // tiền công còn nợ từ trước khi dùng web
+  note        String?
+  active      Boolean         @default(true)
+  shifts      WorkShift[]
+  payments    WorkerPayment[]
+  createdAt   DateTime        @default(now())
+}
+
+// Một buổi công, gắn với cỗ (đơn) nếu có
+model WorkShift {
+  id        String   @id @default(cuid())
+  workerId  String
+  worker    Worker   @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  orderId   String?
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  date      DateTime
+  amount    Int
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+model WorkerPayment {
+  id        String   @id @default(cuid())
+  workerId  String
+  worker    Worker   @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  date      DateTime
+  amount    Int
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+// ---------- Tồn kho: kiểm kê = số lượng thực còn cuối ngày đó ----------
+model StockCount {
+  id           String     @id @default(cuid())
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  date         DateTime
+  quantity     Float
+  note         String?
+  createdAt    DateTime   @default(now())
+
+  @@index([ingredientId, date])
+}
+
+// ---------- Nhật ký: ai sửa gì ----------
+model AuditLog {
+  id        String   @id @default(cuid())
+  userName  String
+  action    String
+  detail    String?
+  link      String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

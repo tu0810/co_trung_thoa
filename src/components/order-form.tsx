@@ -20,7 +20,7 @@ export function OrderForm({ templates, dishes, date }: { templates: Tpl[]; dishe
       <Card className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
         <div><Label htmlFor="customerName">Tên khách</Label><Input id="customerName" name="customerName" required /></div>
         <div><Label htmlFor="phone">Số điện thoại</Label><Input id="phone" name="phone" type="tel" required /></div>
-        <div><Label htmlFor="eventDate">Ngày tổ chức</Label><Input id="eventDate" type="date" name="eventDate" defaultValue={date} required /></div>
+        <div className="grid grid-cols-[1fr_120px] gap-2"><div><Label htmlFor="eventDate">Ngày tổ chức</Label><Input id="eventDate" type="date" name="eventDate" defaultValue={date} required /></div><div><Label htmlFor="eventTime">Giờ ăn</Label><Input id="eventTime" type="time" name="eventTime" /></div></div>
         <div className="sm:col-span-2 lg:col-span-3"><Label htmlFor="location">Địa điểm</Label><Input id="location" name="location" required /></div>
         <div>
           <Label htmlFor="templateId">Mâm mẫu</Label>

@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { saveImage } from "@/lib/upload";
 import { lockOrderCost } from "@/lib/cost";
-import { ACTIVE_STATUSES, toDay } from "@/lib/utils";
+import { ACTIVE_STATUSES, STATUS, timeOrNull, toDay, todayStr } from "@/lib/utils";
+import { audit } from "@/lib/audit";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 // Số tiền nhập dạng "15.000": bỏ hết dấu ngăn cách, chỉ giữ chữ số
@@ -119,14 +120,15 @@ export async function updateOrder(fd: FormData) {
       phone: str(fd, "phone"),
       location: str(fd, "location"),
       eventDate: toDay(str(fd, "eventDate")),
+      eventTime: timeOrNull(str(fd, "eventTime")),
       mamCount: Math.max(1, int(fd, "mamCount")),
       pricePerMam: int(fd, "pricePerMam"),
-      deposit: int(fd, "deposit"),
-      paid: int(fd, "paid"),
       note: str(fd, "note") || null,
       status,
     },
   });
+  if (before.status !== status) await audit(`Đổi trạng thái: ${STATUS[before.status]?.label} → ${STATUS[status]?.label}`, before.customerName, `/admin/don/${id}`);
+  else await audit("Sửa đơn", before.customerName, `/admin/don/${id}`);
   // Chốt đơn (đã cọc / hoàn thành) lần đầu -> lưu cố định giá vốn theo giá lúc đó
   const o = await prisma.order.findUniqueOrThrow({ where: { id } });
   if (ACTIVE_STATUSES.includes(status) && o.lockedCost == null) await lockOrderCost(id);
@@ -160,16 +162,23 @@ export async function createOrder(fd: FormData) {
       phone: str(fd, "phone"),
       location: str(fd, "location"),
       eventDate: toDay(str(fd, "eventDate")),
+      eventTime: timeOrNull(str(fd, "eventTime")),
       mamCount: Math.max(1, int(fd, "mamCount")),
       pricePerMam: int(fd, "pricePerMam"),
-      deposit: int(fd, "deposit"),
       note: str(fd, "note") || null,
       status,
       templateId: str(fd, "templateId") || null,
       dishes: { create: dishIds.map((dishId) => ({ dishId })) },
     },
   });
+  // Tiền cọc nhập lúc tạo đơn -> ghi thành một lần thu
+  const deposit = int(fd, "deposit");
+  if (deposit > 0) {
+    await prisma.customerPayment.create({ data: { orderId: o.id, kind: "COC", amount: deposit, date: toDay(todayStr()), method: str(fd, "method") || "TIEN_MAT" } });
+    await prisma.order.update({ where: { id: o.id }, data: { deposit } });
+  }
   if (ACTIVE_STATUSES.includes(status)) await lockOrderCost(o.id);
+  await audit("Tạo đơn", o.customerName, `/admin/don/${o.id}`);
   revalidatePath("/admin", "layout");
   redirect(`/admin/don/${o.id}`);
 }
@@ -206,7 +215,8 @@ export async function deleteExpense(fd: FormData) {
 
 export async function deleteOrder(fd: FormData) {
   await requireAdmin();
-  await prisma.order.delete({ where: { id: str(fd, "id") } });
+  const o = await prisma.order.delete({ where: { id: str(fd, "id") } });
+  await audit("Xóa đơn", `${o.customerName}, ${o.mamCount} mâm`);
   revalidatePath("/admin/don");
   redirect("/admin/don");
 }

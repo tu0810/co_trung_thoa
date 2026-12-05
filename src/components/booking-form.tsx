@@ -19,7 +19,7 @@ export function BookingForm({ templates, dishes, defaultTemplate, minDate }: { t
   const [picked, setPicked] = useState<string[]>([]);
   const [mam, setMam] = useState(10);
   // Giữ giá trị trong state để không mất khi server báo lỗi
-  const [v, setV] = useState({ eventDate: "", location: "", note: "", customerName: "", phone: "" });
+  const [v, setV] = useState({ eventDate: "", eventTime: "", location: "", note: "", customerName: "", phone: "" });
   const bind = (name: keyof typeof v) => ({ name, value: v[name], onChange: (e: { target: { value: string } }) => setV((o) => ({ ...o, [name]: e.target.value })) });
   const form = useRef<HTMLFormElement>(null);
 
@@ -113,9 +113,12 @@ export function BookingForm({ templates, dishes, defaultTemplate, minDate }: { t
               <Button type="button" variant="outline" className="h-11 w-11 px-0" aria-label="Thêm một mâm" onClick={() => setMam(mam + 1)}><Plus size={18} /></Button>
             </div>
           </div>
-          <div><Label htmlFor="eventDate">Ngày tổ chức</Label><Input id="eventDate" type="date" min={minDate} required className="h-11" {...bind("eventDate")} /></div>
+          <div className="grid grid-cols-[1fr_140px] gap-3">
+            <div><Label htmlFor="eventDate">Ngày tổ chức</Label><Input id="eventDate" type="date" min={minDate} required className="h-11" {...bind("eventDate")} /></div>
+            <div><Label htmlFor="eventTime">Giờ ăn</Label><Input id="eventTime" type="time" className="h-11" {...bind("eventTime")} /></div>
+          </div>
           <div><Label htmlFor="location">Địa điểm</Label><Input id="location" required placeholder="Số nhà, thôn, xã" className="h-11" {...bind("location")} /></div>
-          <div><Label htmlFor="note">Ghi chú (không bắt buộc)</Label><Textarea id="note" placeholder="Giờ ăn, món kiêng, yêu cầu riêng" {...bind("note")} /></div>
+          <div><Label htmlFor="note">Ghi chú (không bắt buộc)</Label><Textarea id="note" placeholder="Món kiêng, giờ cúng, yêu cầu riêng" {...bind("note")} /></div>
         </div>
 
         <div data-step="2" hidden={step !== 2} className="max-w-xl space-y-5">

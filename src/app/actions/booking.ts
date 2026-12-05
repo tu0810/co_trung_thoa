@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { notifyNewOrder } from "@/lib/notify";
-import { toDay, todayStr } from "@/lib/utils";
+import { timeOrNull, toDay, todayStr } from "@/lib/utils";
 
 export type BookingState = { error?: string };
 
@@ -17,6 +17,7 @@ export async function createBooking(_: BookingState, fd: FormData): Promise<Book
   const date = String(fd.get("eventDate") || "");
   const mamCount = Number(fd.get("mamCount"));
   const note = String(fd.get("note") || "").trim() || null;
+  const eventTime = timeOrNull(String(fd.get("eventTime") || ""));
 
   if (!customerName || !phone || !location || !date) return { error: "Vui lòng nhập đủ thông tin liên hệ, ngày và địa điểm." };
   if (!/^0\d{9,10}$/.test(phone)) return { error: "Số điện thoại không hợp lệ." };
@@ -42,6 +43,7 @@ export async function createBooking(_: BookingState, fd: FormData): Promise<Book
     data: {
       customerName, phone, location, mamCount, pricePerMam, note,
       status: "MOI",
+      eventTime,
       eventDate: toDay(date),
       templateId: mode === "template" ? templateId : null,
       userId: session?.user.id ?? null,
