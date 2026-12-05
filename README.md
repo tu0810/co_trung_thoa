@@ -30,11 +30,14 @@ Seed lại từ đầu: `npm run db:seed` (xoá sạch dữ liệu cũ).
 
 ## Chức năng
 
+**Cấu hình cửa hàng**: sửa `src/config/site.ts` (số điện thoại, Zalo, tài khoản nhận cọc, số mâm tối đa mỗi ngày, ảnh tiệc, đánh giá). Nội dung trang cỗ cưới, cỗ giỗ ở `src/config/services.ts`. Báo đơn mới qua Telegram: điền `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` trong `.env`.
+
 **Trang khách**: `/` trang chủ · `/mon` danh sách món (tìm, lọc nhóm) · `/mam`, `/mam/[id]` mâm mẫu · `/dat-co` đặt cỗ (chọn mâm mẫu hoặc tự chọn món, số mâm, ngày, địa điểm, liên hệ) · `/dang-nhap`, `/dang-ky`.
 
 **Trang quản trị `/admin`** (middleware chỉ cho role ADMIN):
-- **Tổng quan**: doanh thu / tiền hàng / chi phí khác / lãi / công nợ, biểu đồ theo ngày–tuần–tháng.
+- **Hôm nay**: đơn mới cần gọi, cỗ sắp tới, khách còn nợ; doanh thu / tiền hàng / chi phí khác / lãi, biểu đồ theo ngày–tuần–tháng.
 - **Đơn hàng**: lọc theo trạng thái, ngày, còn nợ; sửa thông tin, cọc, đã trả, trạng thái; sửa món riêng từng khách; chi phí phát sinh.
+- **Lịch cỗ**: số mâm theo ngày, tô đỏ ngày quá tải. **Phiếu báo giá** `/bao-gia/[id]`: in hoặc gửi link, kèm mã VietQR chuyển cọc.
 - **Đi chợ**: chọn ngày → gộp nguyên liệu mọi đơn trong ngày, kèm tiền hàng ước tính, in được.
 - **Giá nguyên liệu**: bảng nhập giá theo ngày, nút copy giá hôm trước, hiện chênh lệch.
 - **Nguyên liệu / Món ăn / Mâm mẫu**: CRUD, định mức nguyên liệu cho 1 mâm, upload ảnh (lưu `public/uploads`).

@@ -18,7 +18,7 @@ export default async function AdminDishes({ searchParams }: { searchParams: Prom
         <h1 className="text-2xl font-bold">Món ăn</h1>
         <Link href="/admin/mon/moi" className={buttonVariants()}>+ Thêm món</Link>
       </div>
-      {loi && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{loi}</p>}
+      {loi && <p className="rounded bg-brand-50 p-2 text-sm text-brand-700">{loi}</p>}
       <Table>
         <thead><tr><Th></Th><Th>Món</Th><Th>Nhóm</Th><Th>Định mức</Th><Th className="text-right">Giá bán / mâm</Th><Th className="text-right">Tiền hàng / mâm</Th><Th></Th></tr></thead>
         <tbody>
@@ -31,8 +31,8 @@ export default async function AdminDishes({ searchParams }: { searchParams: Prom
                 <Td>{d.category}</Td>
                 <Td>{d._count.ingredients} NL</Td>
                 <Td className="text-right">{vnd(d.price)}</Td>
-                <Td className={`text-right ${c > d.price ? "text-red-600" : ""}`}>{vnd(c)}</Td>
-                <Td><Link href={`/admin/mon/${d.id}`} className="text-red-700 underline">Sửa</Link></Td>
+                <Td className={`text-right ${c > d.price ? "text-brand-600" : ""}`}>{vnd(c)}</Td>
+                <Td><Link href={`/admin/mon/${d.id}`} className="text-brand-700 underline">Sửa</Link></Td>
               </tr>
             );
           })}

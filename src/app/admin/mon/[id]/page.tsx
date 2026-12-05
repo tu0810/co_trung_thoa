@@ -4,6 +4,7 @@ import { latestPrices } from "@/lib/cost";
 import { saveDish, deleteDish } from "@/app/actions/admin";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { DishImage } from "@/components/ui/dish-image";
 import { RecipeEditor } from "@/components/recipe-editor";
@@ -45,7 +46,7 @@ export default async function DishEdit({ params }: { params: Promise<{ id: strin
       {dish && (
         <form action={deleteDish}>
           <input type="hidden" name="id" value={dish.id} />
-          <Button variant="ghost" className="text-red-600">Xóa món này</Button>
+          <ConfirmButton message="Xóa hẳn món này?" variant="ghost" className="text-brand-600">Xóa món này</ConfirmButton>
         </form>
       )}
     </div>

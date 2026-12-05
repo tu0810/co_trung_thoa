@@ -1,13 +1,14 @@
 import { cn } from "@/lib/utils";
+import { DishArt, MamArt } from "@/components/dish-art";
 
-/** Ảnh món/mâm; nếu chưa có ảnh thì hiện ô màu + chữ cái đầu */
-export function DishImage({ src, alt, className }: { src?: string | null; alt: string; className?: string }) {
+/** Ảnh món/mâm; chưa có ảnh thì vẽ minh họa. Truyền `dishes` để vẽ cả mâm. */
+export function DishImage({ src, alt, dishes, className }: { src?: string | null; alt: string; dishes?: string[]; className?: string }) {
   if (src)
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={alt} className={cn("object-cover", className)} />;
+    return <img src={src} alt={alt} loading="lazy" className={cn("object-cover", className)} />;
   return (
-    <div className={cn("flex items-center justify-center bg-gradient-to-br from-amber-100 to-red-100 text-3xl font-bold text-red-800/60", className)}>
-      {alt.charAt(0)}
+    <div className={cn("flex items-center justify-center overflow-hidden bg-leaf-100", className)}>
+      {dishes || alt.startsWith("Mâm") ? <MamArt dishes={dishes} className="h-[92%] w-[92%]" /> : <DishArt name={alt} className="h-[92%] w-[92%]" />}
     </div>
   );
 }

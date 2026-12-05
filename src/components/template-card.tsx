@@ -1,21 +1,22 @@
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
 import { DishImage } from "@/components/ui/dish-image";
 import { vnd } from "@/lib/utils";
 
-type T = { id: string; name: string; image: string | null; pricePerMam: number; description: string | null; dishes: { dish: { name: string } }[] };
+type T = { id: string; name: string; image: string | null; pricePerMam: number; dishes: { dish: { name: string } }[] };
 
 export function TemplateCard({ t }: { t: T }) {
+  const names = t.dishes.map((d) => d.dish.name);
   return (
-    <Link href={`/mam/${t.id}`}>
-      <Card className="overflow-hidden transition hover:shadow-md">
-        <DishImage src={t.image} alt={t.name} className="h-44 w-full" />
-        <div className="p-4">
-          <div className="font-semibold">{t.name}</div>
-          <div className="text-lg font-bold text-red-700">{vnd(t.pricePerMam)} / mâm</div>
-          <p className="mt-1 line-clamp-2 text-sm text-slate-500">{t.dishes.map((d) => d.dish.name).join(" · ")}</p>
+    <Link href={`/mam/${t.id}`} className="group flex flex-col overflow-hidden rounded-xl border bg-white transition-colors hover:border-leaf-600">
+      <DishImage src={t.image} alt={t.name} dishes={names} className="h-60 w-full" />
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="text-lg font-semibold group-hover:text-leaf-700">{t.name}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-slate-600">{names.join(", ")}</p>
+        <div className="mt-auto flex items-baseline justify-between pt-4">
+          <span className="text-xl font-bold text-brand-700">{vnd(t.pricePerMam)}<span className="text-sm font-normal text-slate-500"> / mâm</span></span>
+          <span className="text-sm text-slate-500">{names.length} món</span>
         </div>
-      </Card>
+      </div>
     </Link>
   );
 }

@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
-body {
-  @apply bg-amber-50/40 text-slate-800;
+@theme inline {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), sans-serif;
+}
+
+/* Son đỏ (brand), lá dong (leaf), mâm đồng (brass) */
+@theme {
+  --color-brand-50: #fcf2f0;
+  --color-brand-100: #f7dfda;
+  --color-brand-600: #b8352b;
+  --color-brand-700: #9c281f;
+  --color-brand-800: #7d1e18;
+  --color-leaf-50: #f1f6f1;
+  --color-leaf-100: #dceadd;
+  --color-leaf-600: #3b7a49;
+  --color-leaf-700: #2c5f39;
+  --color-leaf-800: #20492b;
+  --color-leaf-900: #16331f;
+  --color-brass-100: #f6ead0;
+  --color-brass-300: #e3c07a;
+  --color-brass-500: #c8963e;
+  --color-brass-700: #85601f;
+}
+
+@layer base {
+  /* Tailwind v4 mặc định viền theo màu chữ (đen) */
+  *, ::before, ::after { border-color: var(--color-slate-200); }
+  html { color-scheme: light; background: #fff; }
+  body { @apply bg-white font-sans text-slate-800; }
+  :focus-visible { outline: 2px solid var(--color-leaf-600); outline-offset: 2px; }
 }

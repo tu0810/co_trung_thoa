@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
-import { ACTIVE_STATUSES, addDays, dayStr, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
+import { mamByDay } from "@/lib/orders";
+import { site } from "@/config/site";
+import { markCalled } from "@/app/actions/admin";
+import { ACTIVE_STATUSES, addDays, dayStr, debtOf, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { StatusBadge } from "@/components/status-badge";
 import { RevenueChart } from "@/components/revenue-chart";
 
 type By = "ngay" | "tuan" | "thang";
@@ -35,14 +38,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const calc = await costCalculator();
 
   const rows = new Map<string, { label: string; revenue: number; cost: number; other: number; profit: number }>();
-  let revenue = 0, cost = 0, other = 0, debt = 0, mam = 0;
+  let revenue = 0, cost = 0, other = 0, mam = 0;
   for (const o of orders) {
     const r = o.pricePerMam * o.mamCount;
     // Đơn đã chốt dùng giá vốn cố định; chưa chốt thì ước tính theo giá mới nhất
     const c = o.lockedCost ?? Math.round(calc.perMam(o.dishes.map((d) => d.dishId)) * o.mamCount);
     const e = o.expenses.reduce((s, x) => s + x.amount, 0);
     revenue += r; cost += c; other += e; mam += o.mamCount;
-    debt += Math.max(0, r - o.deposit - o.paid);
     const k = bucket(o.eventDate, by);
     const row = rows.get(k) ?? { label: bucketLabel(k, by), revenue: 0, cost: 0, other: 0, profit: 0 };
     row.revenue += r; row.cost += c; row.other += e; row.profit += r - c - e;
@@ -50,23 +52,89 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   }
   const profit = revenue - cost - other;
 
-  const upcoming = await prisma.order.findMany({
-    where: { status: { in: ["BAO_GIA", "DA_COC"] }, eventDate: { gte: toDay(todayStr()) } },
-    orderBy: { eventDate: "asc" },
-    take: 8,
-  });
+  const today = toDay(todayStr());
+  const soon = toDay(addDays(todayStr(), 30));
+  const [fresh, upcoming, active, load] = await Promise.all([
+    prisma.order.findMany({ where: { status: "MOI" }, orderBy: { createdAt: "asc" } }),
+    prisma.order.findMany({ where: { status: { in: ["BAO_GIA", "DA_COC"] }, eventDate: { gte: today, lte: soon } }, orderBy: { eventDate: "asc" }, take: 6 }),
+    prisma.order.findMany({ where: { status: { in: ACTIVE_STATUSES } }, orderBy: { eventDate: "asc" } }),
+    mamByDay(today, toDay(addDays(todayStr(), 365))),
+  ]);
+  const debtors = active.filter((o) => debtOf(o) > 0);
+  const debt = debtors.reduce((s, o) => s + debtOf(o), 0);
+  const overloaded = [...load].filter(([, n]) => n > site.maxMamPerDay).sort();
 
   const tiles = [
-    ["Doanh thu", revenue, "text-red-700"],
+    ["Doanh thu", revenue, "text-brand-700"],
     ["Tiền hàng", cost, "text-amber-600"],
     ["Chi phí khác", other, "text-slate-600"],
-    ["Lãi", profit, profit >= 0 ? "text-green-700" : "text-red-700"],
-    ["Công nợ phải thu", debt, "text-purple-700"],
+    ["Lãi", profit, profit >= 0 ? "text-green-700" : "text-brand-700"],
   ] as const;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Tổng quan</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Hôm nay</h1>
+        <Link href="/admin/don/moi" className={buttonVariants()}>Tạo đơn</Link>
+      </div>
+
+      {overloaded.map(([d, n]) => (
+        <Link key={d} href={`/admin/don?tu=${d}&den=${d}`} className="block rounded-lg bg-brand-50 p-3 text-sm text-brand-800 underline-offset-2 hover:underline">
+          Ngày {fmtDate(toDay(d))} đã nhận {n} mâm, quá mức {site.maxMamPerDay} mâm.
+        </Link>
+      ))}
+
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <Card className="p-4">
+          <h2 className="font-semibold">Đơn mới cần gọi ({fresh.length})</h2>
+          {fresh.length === 0 && <p className="mt-3 text-sm text-slate-600">Đã gọi hết. Khách đặt trên web sẽ hiện ở đây.</p>}
+          <ul className="divide-y">
+            {fresh.map((o) => (
+              <li key={o.id} className="space-y-2 py-3 last:pb-0">
+                <Link href={`/admin/don/${o.id}`} className="block hover:text-leaf-700">
+                  <span className="font-medium">{o.customerName}</span>
+                  <span className="block text-sm text-slate-600">{o.mamCount} mâm, ngày {fmtDate(o.eventDate)}</span>
+                </Link>
+                <div className="flex gap-2">
+                  <a href={`tel:${o.phone}`} className={buttonVariants({ size: "sm" })}>Gọi {o.phone}</a>
+                  <form action={markCalled}><input type="hidden" name="id" value={o.id} /><Button size="sm" variant="outline">Đã gọi</Button></form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="p-4">
+          <h2 className="font-semibold">Cỗ sắp tới</h2>
+          {upcoming.length === 0 && <p className="mt-3 text-sm text-slate-600">30 ngày tới chưa có cỗ.</p>}
+          <ul className="divide-y">
+            {upcoming.map((o) => (
+              <li key={o.id}>
+                <Link href={`/admin/don/${o.id}`} className="flex items-center justify-between gap-2 py-3 hover:text-leaf-700">
+                  <span><span className="font-medium">{fmtDate(o.eventDate).slice(0, 5)} · {o.customerName}</span><span className="block text-sm text-slate-600">{o.mamCount} mâm, {o.location}</span></span>
+                  <StatusBadge s={o.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="p-4">
+          <h2 className="flex justify-between font-semibold"><span>Khách còn nợ</span><span className="text-brand-700">{vnd(debt)}</span></h2>
+          {debtors.length === 0 && <p className="mt-3 text-sm text-slate-600">Không ai còn nợ.</p>}
+          <ul className="divide-y">
+            {debtors.slice(0, 6).map((o) => (
+              <li key={o.id}>
+                <Link href={`/admin/don/${o.id}`} className="flex items-center justify-between gap-2 py-3 hover:text-leaf-700">
+                  <span><span className="font-medium">{o.customerName}</span><span className="block text-sm text-slate-600">{o.eventDate < today ? "Đã xong cỗ " : "Cỗ ngày "}{fmtDate(o.eventDate)}</span></span>
+                  <span className="whitespace-nowrap font-semibold">{vnd(debtOf(o))}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {debtors.length > 6 && <Link href="/admin/don?no=1" className="text-sm text-leaf-700 underline">Xem cả {debtors.length} khách</Link>}
+        </Card>
+      </div>
+
+      <h2 className="pt-4 text-xl font-bold">Doanh thu và lãi</h2>
       <form className="flex flex-wrap items-end gap-3">
         <div><Label>Từ ngày</Label><Input type="date" name="tu" defaultValue={tu} /></div>
         <div><Label>Đến ngày</Label><Input type="date" name="den" defaultValue={den} /></div>
@@ -81,7 +149,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Button>Xem</Button>
       </form>
 
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         {tiles.map(([label, v, color]) => (
           <Card key={label} className="p-4">
             <div className="text-sm text-slate-500">{label}</div>
@@ -94,22 +162,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </p>
 
       <Card className="p-4"><RevenueChart data={[...rows.values()]} /></Card>
-
-      <div>
-        <h2 className="mb-2 text-lg font-semibold">Đơn sắp tới</h2>
-        <Table>
-          <thead><tr><Th>Ngày</Th><Th>Khách</Th><Th>Số mâm</Th><Th>Trạng thái</Th><Th></Th></tr></thead>
-          <tbody>
-            {upcoming.map((o) => (
-              <tr key={o.id}>
-                <Td>{fmtDate(o.eventDate)}</Td><Td>{o.customerName}</Td><Td>{o.mamCount}</Td>
-                <Td>{o.status === "DA_COC" ? "Đã cọc" : "Báo giá"}</Td>
-                <Td><Link href={`/admin/don/${o.id}`} className="text-red-700 underline">Chi tiết</Link></Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </div>
     </div>
   );
 }

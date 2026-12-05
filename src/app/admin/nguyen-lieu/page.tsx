@@ -10,7 +10,7 @@ export default async function IngredientsPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Nguyên liệu</h1>
-      {loi && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{loi}</p>}
+      {loi && <p className="rounded bg-brand-50 p-2 text-sm text-brand-700">{loi}</p>}
       <form action={saveIngredient} className="flex flex-wrap gap-2">
         <Input name="name" placeholder="Tên nguyên liệu" required className="max-w-xs" />
         <Input name="unit" placeholder="Đơn vị (kg, con, bó...)" required className="max-w-48" />
@@ -33,7 +33,7 @@ export default async function IngredientsPage({ searchParams }: { searchParams: 
               <Td>
                 <form action={deleteIngredient}>
                   <input type="hidden" name="id" value={i.id} />
-                  <Button size="sm" variant="ghost" className="text-red-600">Xóa</Button>
+                  <Button size="sm" variant="ghost" className="text-brand-600">Xóa</Button>
                 </form>
               </Td>
             </tr>

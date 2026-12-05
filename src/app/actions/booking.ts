@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { notifyNewOrder } from "@/lib/notify";
 import { toDay, todayStr } from "@/lib/utils";
 
 export type BookingState = { error?: string };
@@ -10,7 +11,8 @@ export async function createBooking(_: BookingState, fd: FormData): Promise<Book
   const mode = fd.get("mode");
   const templateId = String(fd.get("templateId") || "");
   const customerName = String(fd.get("customerName") || "").trim();
-  const phone = String(fd.get("phone") || "").trim();
+  // Nhận cả kiểu "0912 345 678", "0912.345.678", "+84912345678"
+  const phone = String(fd.get("phone") || "").replace(/[\s.\-()]/g, "").replace(/^\+?84(?=\d{9}$)/, "0");
   const location = String(fd.get("location") || "").trim();
   const date = String(fd.get("eventDate") || "");
   const mamCount = Number(fd.get("mamCount"));
@@ -39,11 +41,13 @@ export async function createBooking(_: BookingState, fd: FormData): Promise<Book
   const order = await prisma.order.create({
     data: {
       customerName, phone, location, mamCount, pricePerMam, note,
+      status: "MOI",
       eventDate: toDay(date),
       templateId: mode === "template" ? templateId : null,
       userId: session?.user.id ?? null,
       dishes: { create: dishIds.map((dishId) => ({ dishId })) },
     },
   });
+  await notifyNewOrder(order);
   redirect(`/dat-co/thanh-cong?id=${order.id}`);
 }

@@ -31,7 +31,7 @@ export default async function AdminTemplates() {
                 <Td className="text-right">{vnd(c)}</Td>
                 <Td className="text-right font-medium text-green-700">{vnd(t.pricePerMam - c)}</Td>
                 <Td>{t.active ? "Có" : "Ẩn"}</Td>
-                <Td><Link href={`/admin/mam/${t.id}`} className="text-red-700 underline">Sửa</Link></Td>
+                <Td><Link href={`/admin/mam/${t.id}`} className="text-brand-700 underline">Sửa</Link></Td>
               </tr>
             );
           })}

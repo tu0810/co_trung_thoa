@@ -14,7 +14,7 @@ export function DishPicker({ dishes, initial }: { dishes: D[]; initial: string[]
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
         {dishes.map((d) => (
-          <label key={d.id} className={cn("flex cursor-pointer items-center gap-2 rounded border p-2 text-sm", picked.includes(d.id) && "border-red-600 bg-red-50")}>
+          <label key={d.id} className={cn("flex cursor-pointer items-center gap-2 rounded border p-2 text-sm", picked.includes(d.id) && "border-brand-600 bg-brand-50")}>
             <input type="checkbox" name="dishIds" value={d.id} checked={picked.includes(d.id)} onChange={() => toggle(d.id)} />
             <span className="flex-1">{d.name} <span className="text-xs text-slate-400">{d.category}</span></span>
             <span className="text-xs text-amber-700">{vnd(d.cost)}</span>

@@ -38,7 +38,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             <ul className="space-y-1">
               {orders.map((o) => (
                 <li key={o.id} className="flex flex-wrap items-center gap-2">
-                  <Link href={`/admin/don/${o.id}`} className="font-medium text-red-700 underline">{o.customerName}</Link>
+                  <Link href={`/admin/don/${o.id}`} className="font-medium text-brand-700 underline">{o.customerName}</Link>
                   <span>{o.mamCount} mâm · {o.location} · {o.dishes.map((d) => d.dish.name).join(", ")}</span>
                   <StatusBadge s={o.status} />
                 </li>
@@ -56,7 +56,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
                   <Td className="font-medium">{i.name}</Td>
                   <Td className="text-right font-semibold">{num(i.qty)}</Td>
                   <Td>{i.unit}</Td>
-                  <Td className="text-right">{i.price ? vnd(i.price) : <span className="text-red-600">chưa có giá</span>}</Td>
+                  <Td className="text-right">{i.price ? vnd(i.price) : <span className="text-brand-600">chưa có giá</span>}</Td>
                   <Td className="text-right">{vnd(i.total)}</Td>
                   <Td className="print:table-cell hidden">☐</Td>
                 </tr>

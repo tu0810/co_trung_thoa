@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
 import { updateOrder, updateOrderDishes, relockOrderCost, addExpense, deleteExpense, deleteOrder } from "@/app/actions/admin";
-import { STATUS, dayStr, fmtDate, vnd } from "@/lib/utils";
+import { mamByDay } from "@/lib/orders";
+import { site } from "@/config/site";
+import { ConfirmButton } from "@/components/confirm-button";
+import { ACTIVE_STATUSES, STATUS, dayStr, fmtDate, vnd } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
 import { DishPicker } from "@/components/dish-picker";
 import { StatusBadge } from "@/components/status-badge";
@@ -23,6 +26,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const other = o.expenses.reduce((s, e) => s + e.amount, 0);
   const profit = revenue - cost - other;
   const debt = revenue - o.deposit - o.paid;
+  // Tổng mâm ngày đó nếu nhận cả đơn này
+  const dayMam = ((await mamByDay(o.eventDate, o.eventDate)).get(dayStr(o.eventDate)) ?? 0) + (ACTIVE_STATUSES.includes(o.status) ? 0 : o.mamCount);
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -32,14 +37,21 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         <StatusBadge s={o.status} />
         {o.template && <span className="text-sm text-slate-500">({o.template.name})</span>}
       </div>
+      <div className="flex flex-wrap gap-2">
+        <a href={`tel:${o.phone}`} className={buttonVariants({ className: "h-11" })}>Gọi {o.phone}</a>
+        <Link href={`/bao-gia/${o.id}`} target="_blank" className={buttonVariants({ variant: "outline", className: "h-11" })}>Phiếu báo giá</Link>
+      </div>
+      {o.status !== "HUY" && dayMam > site.maxMamPerDay && (
+        <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-800">Ngày này có {dayMam} mâm tính cả đơn này, quá mức {site.maxMamPerDay} mâm.</p>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
-          ["Doanh thu", revenue, "text-red-700"],
+          ["Doanh thu", revenue, "text-brand-700"],
           [o.lockedCost != null ? "Tiền hàng (đã chốt)" : "Tiền hàng (ước tính)", cost, "text-amber-600"],
           ["Chi phí khác", other, "text-slate-600"],
-          ["Lãi", profit, profit >= 0 ? "text-green-700" : "text-red-700"],
-          ["Còn nợ", debt, "text-purple-700"],
+          ["Lãi", profit, profit >= 0 ? "text-green-700" : "text-brand-700"],
+          ["Còn phải thu", debt, "text-brand-700"],
         ].map(([l, v, c]) => (
           <Card key={l as string} className="p-3">
             <div className="text-xs text-slate-500">{l}</div>
@@ -65,7 +77,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <div className="sm:col-span-2"><Label>Địa điểm</Label><Input name="location" defaultValue={o.location} required /></div>
           <div>
             <Label>Trạng thái</Label>
-            <Select name="status" defaultValue={o.status}>
+            <Select key={o.status} name="status" defaultValue={o.status}>
               {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </Select>
           </div>
@@ -105,7 +117,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                 <Td>{e.name}</Td>
                 <Td className="text-right">{vnd(e.amount)}</Td>
                 <Td className="w-16">
-                  <form action={deleteExpense}><input type="hidden" name="id" value={e.id} /><Button size="sm" variant="ghost" className="text-red-600">Xóa</Button></form>
+                  <form action={deleteExpense}><input type="hidden" name="id" value={e.id} /><Button size="sm" variant="ghost" className="text-brand-600">Xóa</Button></form>
                 </Td>
               </tr>
             ))}
@@ -122,7 +134,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
       <form action={deleteOrder}>
         <input type="hidden" name="id" value={o.id} />
-        <Button variant="ghost" className="text-red-600">Xóa đơn</Button>
+        <ConfirmButton message="Xóa hẳn đơn này? Không lấy lại được." variant="ghost" className="text-brand-600">Xóa đơn</ConfirmButton>
       </form>
     </div>
   );

@@ -7,6 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 
+/** Chỉ cho quay lại trang trong chính web này */
+function safePath(url: string) {
+  try {
+    const u = new URL(url, window.location.origin);
+    return u.origin === window.location.origin ? u.pathname + u.search : "/";
+  } catch {
+    return "/";
+  }
+}
+
 function LoginForm() {
   const callbackUrl = useSearchParams().get("callbackUrl") ?? "/";
   const [error, setError] = useState("");
@@ -19,20 +29,22 @@ function LoginForm() {
     const res = await signIn("credentials", { email: fd.get("email"), password: fd.get("password"), redirect: false });
     setLoading(false);
     if (res?.error) return setError("Sai email hoặc mật khẩu.");
-    window.location.href = callbackUrl;
+    window.location.href = safePath(callbackUrl);
   }
 
   return (
+    <div className="px-4 pt-12">
     <Card className="mx-auto max-w-sm space-y-4 p-6">
       <h1 className="text-xl font-bold">Đăng nhập</h1>
       <form onSubmit={onSubmit} className="space-y-3">
         <div><Label>Email</Label><Input name="email" type="email" required /></div>
         <div><Label>Mật khẩu</Label><Input name="password" type="password" required /></div>
-        {error && <p className="text-sm text-red-700">{error}</p>}
+        {error && <p className="text-sm text-brand-700">{error}</p>}
         <Button className="w-full" disabled={loading}>{loading ? "..." : "Đăng nhập"}</Button>
       </form>
-      <p className="text-sm">Chưa có tài khoản? <Link href="/dang-ky" className="text-red-700 underline">Đăng ký</Link></p>
+      <p className="text-sm">Chưa có tài khoản? <Link href="/dang-ky" className="text-brand-700 underline">Đăng ký</Link></p>
     </Card>
+    </div>
   );
 }
 

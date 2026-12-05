@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { toDay, vnDay } from "./utils";
 
 /** Giá mới nhất của từng nguyên liệu tính đến ngày `at` (mặc định: mới nhất) */
 export async function latestPrices(at?: Date): Promise<Map<string, number>> {
@@ -20,16 +21,12 @@ export async function costCalculator(prices?: Map<string, number>) {
   return { perDish, perMam: (dishIds: string[]) => dishIds.reduce((s, id) => s + (perDish.get(id) ?? 0), 0) };
 }
 
-/** Tiền hàng cho 1 mâm gồm các món dishIds (theo giá mới nhất) */
-export async function costPerMam(dishIds: string[]) {
-  return (await costCalculator()).perMam(dishIds);
-}
-
-/** Chốt giá vốn của đơn theo giá hiện tại */
-export async function lockOrderCost(orderId: string) {
+/** Chốt giá vốn của đơn theo giá hiện tại; truyền `at` để tính lại theo giá của ngày đã chốt */
+export async function lockOrderCost(orderId: string, at?: Date | null) {
   const o = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { dishes: true } });
-  const cost = Math.round((await costPerMam(o.dishes.map((d) => d.dishId))) * o.mamCount);
-  await prisma.order.update({ where: { id: orderId }, data: { lockedCost: cost, lockedAt: new Date() } });
+  const calc = await costCalculator(at ? await latestPrices(toDay(vnDay(at))) : undefined);
+  const cost = Math.round(calc.perMam(o.dishes.map((d) => d.dishId)) * o.mamCount);
+  await prisma.order.update({ where: { id: orderId }, data: { lockedCost: cost, lockedAt: at ?? new Date() } });
   return cost;
 }
 

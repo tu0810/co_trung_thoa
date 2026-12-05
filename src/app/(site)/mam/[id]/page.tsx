@@ -5,16 +5,21 @@ import { buttonVariants } from "@/components/ui/button";
 import { DishImage } from "@/components/ui/dish-image";
 import { vnd } from "@/lib/utils";
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const t = await prisma.mamTemplate.findUnique({ where: { id: (await params).id } });
+  return t ? { title: t.name, description: `${t.description ?? t.name}. Giá ${vnd(t.pricePerMam)} một mâm.` } : {};
+}
+
 export default async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const t = await prisma.mamTemplate.findUnique({ where: { id }, include: { dishes: { include: { dish: true } } } });
   if (!t) notFound();
   return (
-    <div className="grid gap-8 md:grid-cols-2">
-      <DishImage src={t.image} alt={t.name} className="h-80 w-full rounded-xl" />
+    <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 md:grid-cols-2">
+      <DishImage src={t.image} alt={t.name} dishes={t.dishes.map((d) => d.dish.name)} className="aspect-square w-full rounded-xl md:sticky md:top-24" />
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold">{t.name}</h1>
-        <div className="text-2xl font-bold text-red-700">{vnd(t.pricePerMam)} / mâm</div>
+        <h1 className="font-display text-4xl font-bold">{t.name}</h1>
+        <div className="text-2xl font-bold text-brand-700">{vnd(t.pricePerMam)} / mâm</div>
         <p className="text-slate-600">{t.description}</p>
         <div>
           <h2 className="mb-2 font-semibold">Gồm {t.dishes.length} món:</h2>

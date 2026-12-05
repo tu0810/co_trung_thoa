@@ -52,7 +52,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
                   <Td>{i.unit}</Td>
                   <Td className="text-slate-500">{p ? `${vnd(p.price)} (${fmtDate(p.date)})` : "—"}</Td>
                   <Td><Input name={`p_${i.id}`} type="number" min={0} step={1000} defaultValue={c ?? ""} placeholder={p ? String(p.price) : ""} className="w-36" /></Td>
-                  <Td className={diff == null ? "" : diff > 0 ? "text-red-600" : diff < 0 ? "text-green-700" : "text-slate-400"}>
+                  <Td className={diff == null ? "" : diff > 0 ? "text-brand-600" : diff < 0 ? "text-green-700" : "text-slate-400"}>
                     {diff == null ? "" : (diff > 0 ? "+" : "") + vnd(diff)}
                   </Td>
                 </tr>

@@ -4,6 +4,7 @@ import { costCalculator } from "@/lib/cost";
 import { saveTemplate, deleteTemplate } from "@/app/actions/admin";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { DishImage } from "@/components/ui/dish-image";
 import { DishPicker } from "@/components/dish-picker";
@@ -47,7 +48,7 @@ export default async function TemplateEdit({ params }: { params: Promise<{ id: s
       {t && (
         <form action={deleteTemplate}>
           <input type="hidden" name="id" value={t.id} />
-          <Button variant="ghost" className="text-red-600">Xóa mâm này</Button>
+          <ConfirmButton message="Xóa hẳn mâm này?" variant="ghost" className="text-brand-600">Xóa mâm này</ConfirmButton>
         </form>
       )}
     </div>
