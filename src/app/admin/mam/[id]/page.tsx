@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
 import { saveTemplate, deleteTemplate } from "@/app/actions/admin";
 import { Card } from "@/components/ui/card";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export default async function TemplateEdit({ params }: { params: Promise<{ id: s
         <input type="hidden" name="id" value={t?.id ?? ""} />
         <Card className="grid gap-4 p-4 sm:grid-cols-2">
           <div><Label>Tên mâm *</Label><Input name="name" defaultValue={t?.name} required /></div>
-          <div><Label>Giá bán / mâm (đ) *</Label><Input name="pricePerMam" type="number" min={0} step={10000} defaultValue={t?.pricePerMam ?? 0} required /></div>
+          <div><Label>Giá bán / mâm *</Label><MoneyInput name="pricePerMam" defaultValue={t?.pricePerMam} required /></div>
           <div>
             <Label>Ảnh</Label>
             <div className="flex items-center gap-2">

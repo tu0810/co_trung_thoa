@@ -8,6 +8,7 @@ import { site } from "@/config/site";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ACTIVE_STATUSES, STATUS, dayStr, fmtDate, vnd } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
@@ -82,10 +83,10 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             </Select>
           </div>
           <div><Label>Số mâm</Label><Input type="number" name="mamCount" min={1} defaultValue={o.mamCount} /></div>
-          <div><Label>Giá bán / mâm (đ)</Label><Input type="number" name="pricePerMam" min={0} step={1000} defaultValue={o.pricePerMam} /></div>
+          <div><Label>Giá bán / mâm</Label><MoneyInput name="pricePerMam" defaultValue={o.pricePerMam} /></div>
           <div />
-          <div><Label>Tiền cọc (đ)</Label><Input type="number" name="deposit" min={0} step={1000} defaultValue={o.deposit} /></div>
-          <div><Label>Đã thanh toán thêm (đ)</Label><Input type="number" name="paid" min={0} step={1000} defaultValue={o.paid} /></div>
+          <div><Label>Tiền cọc</Label><MoneyInput name="deposit" defaultValue={o.deposit} /></div>
+          <div><Label>Đã thanh toán thêm</Label><MoneyInput name="paid" defaultValue={o.paid} /></div>
           <div />
           <div className="sm:col-span-3"><Label>Ghi chú</Label><Textarea name="note" defaultValue={o.note ?? ""} /></div>
           <div className="sm:col-span-3 flex items-center gap-3">
@@ -127,7 +128,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <input type="hidden" name="orderId" value={o.id} />
           <Input name="name" placeholder="Nhân công, thuê bàn ghế, vận chuyển..." required className="max-w-sm" list="expense-names" />
           <datalist id="expense-names"><option value="Nhân công" /><option value="Thuê bàn ghế, bát đĩa" /><option value="Vận chuyển" /><option value="Gas, than" /></datalist>
-          <Input name="amount" type="number" min={0} step={1000} placeholder="Số tiền" required className="w-40" />
+          <MoneyInput name="amount" placeholder="Số tiền" required className="w-40" />
           <Button variant="outline">Thêm</Button>
         </form>
       </Card>

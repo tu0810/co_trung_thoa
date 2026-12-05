@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { savePrices, copyPreviousPrices } from "@/app/actions/admin";
 import { addDays, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
@@ -39,7 +40,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
         <input type="hidden" name="date" value={ngay} />
         <Table>
           <thead>
-            <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>Giá gần nhất trước đó</Th><Th>Giá ngày {fmtDate(date)} (đ)</Th><Th>Chênh lệch</Th></tr>
+            <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>Giá gần nhất trước đó</Th><Th>Giá ngày {fmtDate(date)} </Th><Th>Chênh lệch</Th></tr>
           </thead>
           <tbody>
             {ingredients.map((i) => {
@@ -51,7 +52,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
                   <Td className="font-medium">{i.name}</Td>
                   <Td>{i.unit}</Td>
                   <Td className="text-slate-500">{p ? `${vnd(p.price)} (${fmtDate(p.date)})` : "—"}</Td>
-                  <Td><Input name={`p_${i.id}`} type="number" min={0} step={1000} defaultValue={c ?? ""} placeholder={p ? String(p.price) : ""} className="w-36" /></Td>
+                  <Td><MoneyInput name={`p_${i.id}`} defaultValue={c} placeholder={p ? String(p.price) : ""} aria-label={`Giá ${i.name}`} className="w-36" /></Td>
                   <Td className={diff == null ? "" : diff > 0 ? "text-brand-600" : diff < 0 ? "text-green-700" : "text-slate-400"}>
                     {diff == null ? "" : (diff > 0 ? "+" : "") + vnd(diff)}
                   </Td>

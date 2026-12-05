@@ -8,7 +8,8 @@ import { lockOrderCost } from "@/lib/cost";
 import { ACTIVE_STATUSES, toDay } from "@/lib/utils";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-const int = (fd: FormData, k: string) => Math.round(Number(String(fd.get(k) ?? "0").replace(/[^\d.-]/g, "")) || 0);
+// Số tiền nhập dạng "15.000": bỏ hết dấu ngăn cách, chỉ giữ chữ số
+const int = (fd: FormData, k: string) => Number(String(fd.get(k) ?? "").replace(/\D/g, "")) || 0;
 
 // ---------- Nguyên liệu ----------
 export async function saveIngredient(fd: FormData) {

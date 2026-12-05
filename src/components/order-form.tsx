@@ -4,6 +4,7 @@ import { createOrder } from "@/app/actions/admin";
 import { DishPicker } from "@/components/dish-picker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { vnd } from "@/lib/utils";
 
@@ -29,12 +30,12 @@ export function OrderForm({ templates, dishes, date }: { templates: Tpl[]; dishe
           </Select>
         </div>
         <div><Label htmlFor="mamCount">Số mâm</Label><Input id="mamCount" type="number" name="mamCount" min={1} value={mam || ""} onChange={(e) => setMam(Number(e.target.value))} required /></div>
-        <div><Label htmlFor="pricePerMam">Giá một mâm (đ)</Label><Input id="pricePerMam" type="number" name="pricePerMam" min={1000} step={1000} value={price || ""} onChange={(e) => setPrice(Number(e.target.value))} required /></div>
+        <div><Label htmlFor="pricePerMam">Giá một mâm</Label><MoneyInput id="pricePerMam" name="pricePerMam" value={price || null} onValue={(n) => setPrice(n ?? 0)} required /></div>
         <div>
           <Label htmlFor="status">Trạng thái</Label>
           <Select id="status" name="status" defaultValue="BAO_GIA"><option value="BAO_GIA">Báo giá</option><option value="DA_COC">Đã cọc</option></Select>
         </div>
-        <div><Label htmlFor="deposit">Tiền cọc đã nhận (đ)</Label><Input id="deposit" type="number" name="deposit" min={0} step={1000} placeholder="0" /></div>
+        <div><Label htmlFor="deposit">Tiền cọc đã nhận</Label><MoneyInput id="deposit" name="deposit" placeholder="0" /></div>
         <div className="self-end pb-1">Tổng: <b className="text-lg">{vnd(price * mam)}</b></div>
         <div className="sm:col-span-2 lg:col-span-3"><Label htmlFor="note">Ghi chú</Label><Textarea id="note" name="note" /></div>
       </Card>

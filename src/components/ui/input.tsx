@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const base =
   "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:opacity-50";
 
-export function Input({ className, ...p }: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...p }: React.ComponentProps<"input">) {
   return <input className={cn(base, "h-9", className)} {...p} />;
 }
 export function Textarea({ className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {

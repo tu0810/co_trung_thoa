@@ -5,7 +5,9 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(Math.round(n)) + " đ";
+/** 15000 -> "15.000" */
+export const money = (n: number) => new Intl.NumberFormat("vi-VN").format(Math.round(n));
+export const vnd = (n: number) => money(n) + " đ";
 export const num = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(n);
 
 /** "YYYY-MM-DD" -> Date 00:00 UTC (mọi ngày trong DB lưu kiểu này) */

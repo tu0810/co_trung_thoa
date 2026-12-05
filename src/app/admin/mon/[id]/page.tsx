@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { latestPrices } from "@/lib/cost";
 import { saveDish, deleteDish } from "@/app/actions/admin";
 import { Card } from "@/components/ui/card";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ export default async function DishEdit({ params }: { params: Promise<{ id: strin
         <Card className="grid gap-4 p-4 sm:grid-cols-2">
           <div><Label>Tên món *</Label><Input name="name" defaultValue={dish?.name} required /></div>
           <div><Label>Nhóm</Label><Input name="category" defaultValue={dish?.category ?? ""} placeholder="Món chính, Canh, Xôi..." /></div>
-          <div><Label>Giá bán tham khảo / mâm (đ)</Label><Input name="price" type="number" min={0} step={1000} defaultValue={dish?.price ?? 0} /></div>
+          <div><Label>Giá bán tham khảo / mâm</Label><MoneyInput name="price" defaultValue={dish?.price} /></div>
           <div>
             <Label>Ảnh</Label>
             <div className="flex items-center gap-2">
