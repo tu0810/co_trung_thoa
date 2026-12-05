@@ -4,6 +4,8 @@ import { costCalculator } from "@/lib/cost";
 import { mamByDay } from "@/lib/orders";
 import { supplierBalances } from "@/lib/purchases";
 import { MONEY_STATUSES, orderMoney } from "@/lib/finance";
+import { getSession } from "@/lib/auth";
+import bcrypt from "bcryptjs";
 import { site } from "@/config/site";
 import { markCalled } from "@/app/actions/admin";
 import { ACTIVE_STATUSES, addDays, dayStr, debtOf, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
@@ -28,6 +30,12 @@ const bucketLabel = (k: string, by: By) =>
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tu?: string; den?: string; theo?: By }> }) {
   const sp = await searchParams;
+  // Cảnh báo khi còn dùng mật khẩu mẫu hoặc khóa bí mật mẫu
+  const me = await prisma.user.findUnique({ where: { id: (await getSession())?.user.id ?? "" } });
+  const warnings = [
+    me && (await bcrypt.compare("admin123", me.passwordHash)) && "Bạn đang dùng mật khẩu mẫu admin123.",
+    (!process.env.NEXTAUTH_SECRET || process.env.NEXTAUTH_SECRET === "doi-chuoi-bi-mat-nay-khi-deploy") && "NEXTAUTH_SECRET trong file .env vẫn là chuỗi mẫu. Đổi thành một chuỗi ngẫu nhiên dài trước khi đưa web lên mạng.",
+  ].filter(Boolean) as string[];
   const tu = sp.tu || addDays(todayStr(), -90);
   const den = sp.den || addDays(todayStr(), 30);
   const by: By = sp.theo ?? "tuan";
@@ -84,6 +92,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <h1 className="text-2xl font-bold">Hôm nay</h1>
         <Link href="/admin/don/moi" className={buttonVariants()}>Tạo đơn</Link>
       </div>
+      {warnings.map((w) => (
+        <p key={w} className="rounded-lg border border-brass-500 bg-brass-100 p-3 text-sm">
+          {w} {w.includes("admin123") && <Link href="/admin/tai-khoan/mat-khau" className="font-semibold underline">Đổi mật khẩu</Link>}
+        </p>
+      ))}
 
       {overloaded.map(([d, n]) => (
         <Link key={d} href={`/admin/don?tu=${d}&den=${d}`} className="block rounded-lg bg-brand-50 p-3 text-sm text-brand-800 underline-offset-2 hover:underline">

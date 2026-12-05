@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireStaff } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { syncDayPrices } from "@/lib/purchases";
 import { toDay, todayStr } from "@/lib/utils";
 
@@ -22,7 +23,7 @@ function refresh() {
 export type PurchaseState = { error?: string };
 
 export async function savePurchase(_: PurchaseState, fd: FormData): Promise<PurchaseState> {
-  await requireAdmin();
+  await requireStaff();
   const id = str(fd, "id");
   const date = day(str(fd, "date"));
 
@@ -78,13 +79,15 @@ export async function savePurchase(_: PurchaseState, fd: FormData): Promise<Purc
     ...(old?.lines.map((l) => ({ ingredientId: l.ingredientId, date: old.date })) ?? []),
     ...lines.map((l) => ({ ingredientId: l.ingredientId, date: saved.date })),
   ]);
+  await audit(`${old ? "Sửa" : "Tạo"} phiếu nhập ${total.toLocaleString("vi-VN")} đ`, supplierId ? (await prisma.supplier.findUnique({ where: { id: supplierId } }))?.name : "Mua lẻ", `/admin/nhap/${saved.id}`);
   refresh();
   redirect(`/admin/nhap?tu=${str(fd, "date")}&den=${str(fd, "date")}`);
 }
 
 export async function deletePurchase(fd: FormData) {
   await requireAdmin();
-  const p = await prisma.purchase.delete({ where: { id: str(fd, "id") }, include: { lines: true } });
+  const p = await prisma.purchase.delete({ where: { id: str(fd, "id") }, include: { lines: true, supplier: true } });
+  await audit(`Xóa phiếu nhập ${p.total.toLocaleString("vi-VN")} đ`, p.supplier?.name ?? "Mua lẻ");
   await syncDayPrices(p.lines.map((l) => ({ ingredientId: l.ingredientId, date: p.date })));
   refresh();
   redirect("/admin/nhap");
@@ -121,13 +124,15 @@ export async function addPayment(fd: FormData) {
   const supplierId = str(fd, "supplierId");
   const amount = money(fd.get("amount"));
   if (amount <= 0) back(`/admin/nha-cung-cap/${supplierId}`, "Nhập số tiền trả.");
-  await prisma.supplierPayment.create({ data: { supplierId, amount, date: day(str(fd, "date")), note: str(fd, "note") || null } });
+  const pay = await prisma.supplierPayment.create({ data: { supplierId, amount, date: day(str(fd, "date")), note: str(fd, "note") || null }, include: { supplier: true } });
+  await audit(`Trả nhà cung cấp ${amount.toLocaleString("vi-VN")} đ`, pay.supplier.name, `/admin/nha-cung-cap/${supplierId}`);
   refresh();
 }
 
 export async function deletePayment(fd: FormData) {
   await requireAdmin();
-  await prisma.supplierPayment.delete({ where: { id: str(fd, "id") } });
+  const p = await prisma.supplierPayment.delete({ where: { id: str(fd, "id") }, include: { supplier: true } });
+  await audit(`Xóa lần trả nhà cung cấp ${p.amount.toLocaleString("vi-VN")} đ`, p.supplier.name, `/admin/nha-cung-cap/${p.supplierId}`);
   refresh();
 }
 

@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { notifyNewOrder } from "@/lib/notify";
@@ -7,7 +8,22 @@ import { timeOrNull, toDay, todayStr } from "@/lib/utils";
 
 export type BookingState = { error?: string };
 
+// Chống spam: tối đa 5 đơn / 10 phút cho mỗi địa chỉ mạng (lưu trong bộ nhớ máy chủ)
+const hits = new Map<string, number[]>();
+function tooMany(ip: string) {
+  const now = Date.now();
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60 * 1000);
+  list.push(now);
+  hits.set(ip, list);
+  return list.length > 5;
+}
+
 export async function createBooking(_: BookingState, fd: FormData): Promise<BookingState> {
+  // Ô ẩn "website" chỉ máy spam mới điền; gửi nhanh hơn 3 giây sau khi mở trang cũng là máy
+  if (String(fd.get("website") ?? "") !== "") return { error: "Không gửi được yêu cầu." };
+  if (Date.now() - Number(fd.get("ts") ?? 0) < 3000) return { error: "Bạn gửi nhanh quá, vui lòng thử lại." };
+  const h = await headers();
+  if (tooMany(h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "local")) return { error: "Bạn đã gửi nhiều yêu cầu, vui lòng gọi điện cho chúng tôi." };
   const mode = fd.get("mode");
   const templateId = String(fd.get("templateId") || "");
   const customerName = String(fd.get("customerName") || "").trim();

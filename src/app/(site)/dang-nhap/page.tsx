@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { site } from "@/config/site";
 
 /** Chỉ cho quay lại trang trong chính web này */
 function safePath(url: string) {
@@ -28,7 +29,7 @@ function LoginForm() {
     const fd = new FormData(e.currentTarget);
     const res = await signIn("credentials", { email: fd.get("email"), password: fd.get("password"), redirect: false });
     setLoading(false);
-    if (res?.error) return setError("Sai email hoặc mật khẩu.");
+    if (res?.error) return setError(res.error.includes("LOCKED") ? "Sai quá 5 lần, vui lòng thử lại sau 15 phút." : "Sai email hoặc mật khẩu.");
     window.location.href = safePath(callbackUrl);
   }
 
@@ -42,7 +43,7 @@ function LoginForm() {
         {error && <p className="text-sm text-brand-700">{error}</p>}
         <Button className="w-full" disabled={loading}>{loading ? "..." : "Đăng nhập"}</Button>
       </form>
-      <p className="text-sm">Chưa có tài khoản? <Link href="/dang-ky" className="text-brand-700 underline">Đăng ký</Link></p>
+      {site.allowSignup && <p className="text-sm">Chưa có tài khoản? <Link href="/dang-ky" className="text-brand-700 underline">Đăng ký</Link></p>}
     </Card>
     </div>
   );

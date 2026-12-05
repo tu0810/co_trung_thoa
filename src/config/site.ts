@@ -21,6 +21,9 @@ export const site = {
   gallery: [] as { src: string; caption: string }[],
   /** Chỉ điền đánh giá thật của khách */
   reviews: [] as { name: string; event: string; text: string }[],
+
+  /** Cho khách tự tạo tài khoản. Khách không cần tài khoản để đặt cỗ nên mặc định tắt. */
+  allowSignup: false,
 };
 
 export const zaloNumber = () => site.zalo || site.phone;

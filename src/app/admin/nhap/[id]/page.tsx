@@ -5,6 +5,7 @@ import { deletePurchase } from "@/app/actions/purchases";
 import { dayStr, fmtDate } from "@/lib/utils";
 import { PurchaseForm } from "@/components/purchase-form";
 import { ConfirmButton } from "@/components/confirm-button";
+import { getSession } from "@/lib/auth";
 
 export default async function EditPurchase({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,10 +31,10 @@ export default async function EditPurchase({ params }: { params: Promise<{ id: s
           lines: p.lines.map((l) => ({ ingId: l.ingredientId, name: l.ingredient.name, unit: l.ingredient.unit, qty: String(l.quantity).replace(".", ","), price: l.unitPrice, amount: l.amount })),
         }}
       />
-      <form action={deletePurchase}>
+      {(await getSession())?.user.role === "ADMIN" && <form action={deletePurchase}>
         <input type="hidden" name="id" value={p.id} />
         <ConfirmButton message="Xóa phiếu nhập này? Công nợ và giá nguyên liệu sẽ tính lại." variant="ghost" className="text-brand-600">Xóa phiếu</ConfirmButton>
-      </form>
+      </form>}
     </div>
   );
 }

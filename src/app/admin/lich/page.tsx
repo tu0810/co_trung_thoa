@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { site } from "@/config/site";
 import { ACTIVE_STATUSES, cn, dayStr, toDay, todayStr } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { getSession } from "@/lib/auth";
 
 const shift = (ym: string, n: number) => {
   const d = toDay(ym + "-01");
@@ -20,6 +21,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const days = Array.from({ length: (next.getTime() - first.getTime()) / 86400000 }, (_, i) => `${ym}-${String(i + 1).padStart(2, "0")}`);
   const lead = (first.getUTCDay() + 6) % 7; // tuần bắt đầu thứ Hai
   const today = todayStr();
+  const staff = (await getSession())?.user.role === "STAFF";
 
   return (
     <div className="space-y-4">
@@ -38,7 +40,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           const waiting = list.filter((o) => !ACTIVE_STATUSES.includes(o.status)).length;
           const over = mam > site.maxMamPerDay;
           return (
-            <Link key={d} href={list.length ? `/admin/don?tu=${d}&den=${d}` : `/admin/don/moi?ngay=${d}`} className={cn("min-h-20 bg-white p-1.5 hover:bg-leaf-50 md:min-h-28 md:p-2", over && "bg-brand-50 hover:bg-brand-100")}>
+            <Link key={d} href={staff ? `/admin/phieu-bep?ngay=${d}` : list.length ? `/admin/don?tu=${d}&den=${d}` : `/admin/don/moi?ngay=${d}`} className={cn("min-h-20 bg-white p-1.5 hover:bg-leaf-50 md:min-h-28 md:p-2", over && "bg-brand-50 hover:bg-brand-100")}>
               <span className={cn("inline-block min-w-6 text-center", d === today && "rounded-full bg-leaf-700 px-1 font-semibold leading-6 text-white")}>{Number(d.slice(8))}</span>
               {mam > 0 && <div className={cn("mt-1 font-semibold text-leaf-700", over && "text-brand-700")}>{mam} mâm</div>}
               {over && <div className="text-xs text-brand-700">Quá {site.maxMamPerDay}</div>}
@@ -49,7 +51,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         })}
         {Array.from({ length: (7 - ((lead + days.length) % 7)) % 7 }, (_, i) => <div key={"t" + i} className="bg-slate-50" />)}
       </div>
-      <p className="text-sm text-slate-600">Bấm ngày trống để tạo đơn cho ngày đó. Ngày vượt {site.maxMamPerDay} mâm được tô đỏ.</p>
+      <p className="text-sm text-slate-600">{staff ? "Bấm một ngày để xem phiếu bếp và giao." : "Bấm ngày trống để tạo đơn cho ngày đó."} Ngày vượt {site.maxMamPerDay} mâm được tô đỏ.</p>
     </div>
   );
 }

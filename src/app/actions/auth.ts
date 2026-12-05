@@ -2,8 +2,10 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { site } from "@/config/site";
 
 export async function register(_: { error?: string }, fd: FormData): Promise<{ error?: string }> {
+  if (!site.allowSignup) return { error: "Web chưa mở đăng ký tài khoản." };
   const name = String(fd.get("name") || "").trim();
   const email = String(fd.get("email") || "").trim().toLowerCase();
   const password = String(fd.get("password") || "");

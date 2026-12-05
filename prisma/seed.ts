@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { backfillPayments } from "./upgrade";
 
 const prisma = new PrismaClient();
 const DAY = 86400000;
@@ -67,6 +68,8 @@ const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 async function main() {
   await prisma.$transaction([
+    prisma.auditLog.deleteMany(), prisma.stockCount.deleteMany(), prisma.workerPayment.deleteMany(), prisma.workShift.deleteMany(), prisma.worker.deleteMany(),
+    prisma.expense.deleteMany(), prisma.customerPayment.deleteMany(),
     prisma.supplierPayment.deleteMany(), prisma.purchaseLine.deleteMany(), prisma.purchase.deleteMany(), prisma.supplier.deleteMany(),
     prisma.orderExpense.deleteMany(), prisma.orderDish.deleteMany(), prisma.order.deleteMany(),
     prisma.mamTemplateDish.deleteMany(), prisma.mamTemplate.deleteMany(), prisma.dishIngredient.deleteMany(),
@@ -77,6 +80,7 @@ async function main() {
     data: [
       { name: "Quản trị", email: "admin@covinhninh.vn", passwordHash: await bcrypt.hash("admin123", 10), role: "ADMIN" },
       { name: "Khách demo", email: "khach@covinhninh.vn", passwordHash: await bcrypt.hash("khach123", 10), role: "USER" },
+      { name: "Nhân viên demo", email: "nhanvien@covinhninh.vn", passwordHash: await bcrypt.hash("nhanvien123", 10), role: "STAFF" },
     ],
   });
 
@@ -170,6 +174,8 @@ async function main() {
       for (const l of lines) await prisma.ingredientPrice.upsert({ where: { ingredientId_date: { ingredientId: l.ingredientId, date: day(d) } }, create: { ingredientId: l.ingredientId, date: day(d), price: l.unitPrice, source: "NHAP" }, update: { price: l.unitPrice, source: "NHAP" } });
     }
   await prisma.supplierPayment.createMany({ data: sup.map((sp, i) => ({ supplierId: sp.id, date: day(-2), amount: (i + 1) * 1000000, note: "Trả bớt" })) });
+  // Tiền cọc / thanh toán của đơn mẫu -> lịch sử thu tiền
+  await backfillPayments(prisma);
   console.log("Seed xong. Admin: admin@covinhninh.vn / admin123");
 }
 

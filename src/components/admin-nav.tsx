@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartColumn, Carrot, CalendarDays, ChefHat, ClipboardList, ExternalLink, House, Menu, PackagePlus, Printer, Receipt, ShoppingBasket, Store, Tags, Users, Utensils, Warehouse } from "lucide-react";
+import { ChartColumn, Carrot, CalendarDays, ChefHat, ClipboardList, ExternalLink, House, Menu, PackagePlus, Printer, Receipt, ShoppingBasket, Store, Tags, Users, Utensils, Warehouse, UserCog, History, DatabaseBackup, KeyRound } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out-button";
+import { staffAllowed } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -22,9 +23,15 @@ const NAV = [
   ["/admin/nguyen-lieu", "Nguyên liệu", Carrot],
   ["/admin/mon", "Món ăn", Utensils],
   ["/admin/mam", "Mâm mẫu", ChefHat],
+  ["/admin/tai-khoan", "Tài khoản", UserCog],
+  ["/admin/nhat-ky", "Nhật ký", History],
+  ["/admin/sao-luu", "Sao lưu", DatabaseBackup],
+  ["/admin/tai-khoan/mat-khau", "Đổi mật khẩu", KeyRound],
 ] as const;
 
-export function AdminNav({ name, newOrders }: { name: string; newOrders: number }) {
+export function AdminNav({ name, newOrders, role }: { name: string; newOrders: number; role: string }) {
+  // Nhân viên chỉ thấy trang được phép; chủ không cần mục "Đổi mật khẩu" riêng (có trong Tài khoản)
+  const nav = NAV.filter(([href]) => (role === "STAFF" ? staffAllowed(href) : href !== "/admin/tai-khoan/mat-khau"));
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -49,7 +56,7 @@ export function AdminNav({ name, newOrders }: { name: string; newOrders: number 
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col bg-leaf-900 p-3 text-white md:flex print:hidden">
         <div className="px-3 py-3 font-display text-2xl font-bold">{name}</div>
         <nav className="flex flex-1 flex-col gap-1">
-          {NAV.map(([href, label, Icon]) => (
+          {nav.map(([href, label, Icon]) => (
             <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={cn("flex h-10 items-center gap-3 rounded-md px-3 text-sm hover:bg-leaf-800", active(href) && "bg-leaf-700 font-semibold hover:bg-leaf-700")}>
               <Icon size={18} /> <span className="flex-1">{label}</span> {href === "/admin" && badge}
             </Link>
@@ -62,14 +69,14 @@ export function AdminNav({ name, newOrders }: { name: string; newOrders: number 
       <div className="fixed inset-x-0 bottom-0 z-30 bg-leaf-900 text-white md:hidden print:hidden">
         {open && (
           <div className="grid grid-cols-2 gap-1 border-b border-leaf-700 p-3" onClick={() => setOpen(false)}>
-            {NAV.slice(4).map(([href, label, Icon]) => (
+            {nav.slice(4).map(([href, label, Icon]) => (
               <Link key={href} href={href} className={cn("flex h-11 items-center gap-3 rounded-md px-3 text-sm", active(href) && "bg-leaf-700")}><Icon size={18} /> {label}</Link>
             ))}
             {extra}
           </div>
         )}
         <nav className="grid h-16 grid-cols-5">
-          {NAV.slice(0, 4).map(([href, label, Icon]) => (
+          {nav.slice(0, 4).map(([href, label, Icon]) => (
             <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={active(href) ? "page" : undefined} className={cn("relative flex flex-col items-center justify-center gap-1 text-xs text-leaf-100", active(href) && "bg-leaf-700 font-semibold text-white")}>
               <Icon size={20} /> {label}
               {href === "/admin" && <span className="absolute right-2 top-1">{badge}</span>}

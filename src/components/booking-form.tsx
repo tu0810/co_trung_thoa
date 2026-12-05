@@ -22,6 +22,7 @@ export function BookingForm({ templates, dishes, defaultTemplate, minDate }: { t
   const [v, setV] = useState({ eventDate: "", eventTime: "", location: "", note: "", customerName: "", phone: "" });
   const bind = (name: keyof typeof v) => ({ name, value: v[name], onChange: (e: { target: { value: string } }) => setV((o) => ({ ...o, [name]: e.target.value })) });
   const form = useRef<HTMLFormElement>(null);
+  const [openedAt] = useState(() => Date.now());
 
   const tpl = templates.find((t) => t.id === tplId);
   const name = (id: string) => dishes.find((d) => d.id === id)?.name ?? "";
@@ -57,6 +58,8 @@ export function BookingForm({ templates, dishes, defaultTemplate, minDate }: { t
     <form ref={form} action={action} className="grid scroll-mt-20 gap-8 lg:grid-cols-[1fr_320px]">
       <div>
         <input type="hidden" name="mode" value={mode} />
+        <input type="hidden" name="ts" value={openedAt} />
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
         <ol className="mb-6 flex gap-2 text-sm">
           {STEPS.map((s, i) => (
             <li key={s} className={cn("flex-1 border-t-4 pt-2", i <= step ? "border-leaf-700 font-semibold" : "text-slate-500")} aria-current={i === step ? "step" : undefined}>

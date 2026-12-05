@@ -17,8 +17,11 @@ Tài khoản mẫu:
 |---|---|---|
 | ADMIN | admin@covinhninh.vn | admin123 |
 | USER | khach@covinhninh.vn | khach123 |
+| STAFF (nhân viên) | nhanvien@covinhninh.vn | nhanvien123 |
 
 Seed lại từ đầu: `npm run db:seed` (xoá sạch dữ liệu cũ).
+
+**Sau khi kéo code mới về** (có thay đổi cấu trúc dữ liệu): tắt web rồi chạy `npm run db:upgrade`. Lệnh này thêm bảng mới và chuyển dữ liệu cũ, chạy lại nhiều lần vẫn an toàn, không xóa dữ liệu.
 
 ## Dùng PostgreSQL thay SQLite
 
@@ -64,3 +67,22 @@ src/app/(site)/...       # trang khách
 src/app/admin/...        # trang quản trị
 src/app/actions/*.ts     # server actions
 ```
+
+## Quản trị: các phần chính
+
+- **Thu tiền khách**: mỗi lần thu là một dòng (cọc, thanh toán, hoàn trả; tiền mặt hoặc chuyển khoản). Ghi cọc cho đơn mới tự chuyển đơn sang Đã cọc. Đơn hủy: tiền khách đã trả mà không hoàn lại được tính vào doanh thu.
+- **Phiếu bếp và giao** `/admin/phieu-bep`: tổng số mâm mỗi món trong ngày cho bếp, thứ tự giao theo giờ ăn, mỗi đơn một phiếu giao (in mỗi phiếu một trang), ghi số tiền cần thu khi giao.
+- **Chi phí chung** `/admin/chi-phi` và **Nhân công** `/admin/nhan-cong`: chấm công nhiều thợ một lúc theo cỗ, trả công nhiều lần, xem còn nợ thợ. Công thợ gắn với cỗ được trừ vào lãi của cỗ đó.
+- **Báo cáo** `/admin/bao-cao`: lãi lỗ 12 tháng theo hai cách (theo định mức món và theo tiền chợ thực chi), theo mâm, theo món, theo nhà cung cấp, so giá giữa các nhà; xuất CSV mở bằng Excel.
+- **Tồn kho** `/admin/ton-kho`: bật "Theo dõi tồn" cho đồ khô ở trang Nguyên liệu; Đi chợ tự trừ phần còn trong kho. **Hao hụt %** của nguyên liệu được cộng vào lượng cần mua và tiền hàng.
+- **Tài khoản** `/admin/tai-khoan`: chủ (toàn quyền) và nhân viên (chỉ Lịch cỗ, Đi chợ, Phiếu bếp, Nhập hàng). **Nhật ký** `/admin/nhat-ky` ghi ai làm gì. **Sao lưu** `/admin/sao-luu`: tự sao lưu mỗi ngày, giữ 30 bản trong `backups/`.
+
+## Trước khi đưa web lên mạng
+
+1. Đổi mật khẩu tài khoản admin mẫu (trang Hôm nay sẽ nhắc nếu còn dùng `admin123`), xóa các tài khoản demo.
+2. Đặt `NEXTAUTH_SECRET` là chuỗi ngẫu nhiên dài (ví dụ chạy `npx auth secret` hoặc `openssl rand -base64 32`) và `NEXTAUTH_URL` là địa chỉ web thật.
+3. Điền thông tin cửa hàng trong `src/config/site.ts`. Đăng ký tài khoản khách đang tắt (`allowSignup: false`).
+4. Ảnh món và mâm đang lưu trong `public/uploads` trên ổ đĩa máy chủ. Dùng máy chủ có ổ đĩa lâu dài (VPS); nếu dùng Vercel hoặc dịch vụ tương tự thì phải chuyển sang lưu ảnh trên dịch vụ lưu trữ riêng.
+5. SQLite hợp với một máy chủ. Muốn chạy nhiều máy hoặc dùng hosting không có ổ đĩa thì chuyển sang PostgreSQL (xem trên) và sao lưu bằng công cụ của PostgreSQL.
+6. Đặt lịch chép thư mục `backups/` sang nơi khác (Google Drive, máy khác).
+7. Web đã có: khóa đăng nhập 15 phút sau 5 lần sai, chống spam form đặt cỗ (ô ẩn, giới hạn 5 đơn / 10 phút mỗi địa chỉ mạng), chặn nhúng trang vào web khác. Các giới hạn này lưu trong bộ nhớ nên sẽ đặt lại khi khởi động lại máy chủ.

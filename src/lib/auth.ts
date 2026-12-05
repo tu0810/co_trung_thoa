@@ -12,8 +12,11 @@ export const authOptions: NextAuthOptions = {
       credentials: { email: {}, password: {} },
       async authorize(c) {
         if (!c?.email || !c.password) return null;
-        const u = await prisma.user.findUnique({ where: { email: c.email.toLowerCase() } });
-        if (!u || !(await bcrypt.compare(c.password, u.passwordHash))) return null;
+        const email = c.email.toLowerCase();
+        if (locked(email)) throw new Error("LOCKED");
+        const u = await prisma.user.findUnique({ where: { email } });
+        if (!u || !(await bcrypt.compare(c.password, u.passwordHash))) { failed(email); return null; }
+        fails.delete(email);
         return { id: u.id, name: u.name, email: u.email, role: u.role };
       },
     }),
@@ -36,9 +39,29 @@ export const authOptions: NextAuthOptions = {
 
 export const getSession = () => getServerSession(authOptions);
 
-/** Gọi đầu mỗi server action của admin */
+/** Gọi đầu mỗi server action của chủ */
 export async function requireAdmin() {
   const s = await getSession();
   if (s?.user.role !== "ADMIN") throw new Error("Không có quyền");
   return s;
+}
+
+/** Chủ hoặc nhân viên (nhập hàng, đi chợ) */
+export async function requireStaff() {
+  const s = await getSession();
+  if (s?.user.role !== "ADMIN" && s?.user.role !== "STAFF") throw new Error("Không có quyền");
+  return s;
+}
+
+// Chặn dò mật khẩu: sai 5 lần thì khóa email đó 15 phút (lưu trong bộ nhớ máy chủ)
+const fails = new Map<string, { n: number; until: number }>();
+function locked(email: string) {
+  const f = fails.get(email);
+  return !!f && f.until > Date.now();
+}
+function failed(email: string) {
+  const f = fails.get(email) ?? { n: 0, until: 0 };
+  f.n += 1;
+  if (f.n >= 5) { f.until = Date.now() + 15 * 60 * 1000; f.n = 0; }
+  fails.set(email, f);
 }

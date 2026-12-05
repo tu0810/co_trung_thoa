@@ -45,3 +45,6 @@ next-env.d.ts
 prisma/*.db*
 public/uploads/*
 !public/uploads/.gitkeep
+
+# bản sao lưu dữ liệu
+/backups
