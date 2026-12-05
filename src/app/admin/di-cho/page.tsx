@@ -29,6 +29,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         </form>
         <Link href={q(addDays(ngay, 1))} className={buttonVariants({ variant: "outline", size: "sm" })}>Hôm sau →</Link>
         <PrintButton />
+        <Link href={`/admin/phieu-bep?ngay=${ngay}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Phiếu bếp, giao</Link>
         {orders.length > 0 && missingCount > 0 && <Link href={`/admin/nhap/moi?ngay=${ngay}&dicho=1`} className={buttonVariants({ size: "sm" })}>Tạo phiếu nhập {missingCount} món còn thiếu</Link>}
       </div>
 

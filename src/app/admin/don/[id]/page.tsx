@@ -35,13 +35,14 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
     <div className="max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/admin/don" className="text-sm text-slate-500">← Đơn hàng</Link>
-        <h1 className="text-2xl font-bold">{o.customerName} · {fmtDate(o.eventDate)}</h1>
+        <h1 className="text-2xl font-bold">{o.customerName} · {o.eventTime ? `${o.eventTime} ` : ""}{fmtDate(o.eventDate)}</h1>
         <StatusBadge s={o.status} />
         {o.template && <span className="text-sm text-slate-500">({o.template.name})</span>}
       </div>
       <div className="flex flex-wrap gap-2">
         <a href={`tel:${o.phone}`} className={buttonVariants({ className: "h-11" })}>Gọi {o.phone}</a>
         <Link href={`/bao-gia/${o.id}`} target="_blank" className={buttonVariants({ variant: "outline", className: "h-11" })}>Phiếu báo giá</Link>
+        <Link href={`/admin/phieu-bep?don=${o.id}`} className={buttonVariants({ variant: "outline", className: "h-11" })}>Phiếu giao</Link>
       </div>
       {o.status !== "HUY" && dayMam > site.maxMamPerDay && (
         <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-800">Ngày này có {dayMam} mâm tính cả đơn này, quá mức {site.maxMamPerDay} mâm.</p>

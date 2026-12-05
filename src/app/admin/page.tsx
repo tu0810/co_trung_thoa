@@ -117,7 +117,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {upcoming.map((o) => (
               <li key={o.id}>
                 <Link href={`/admin/don/${o.id}`} className="flex items-center justify-between gap-2 py-3 hover:text-leaf-700">
-                  <span><span className="font-medium">{fmtDate(o.eventDate).slice(0, 5)} · {o.customerName}</span><span className="block text-sm text-slate-600">{o.mamCount} mâm, {o.location}</span></span>
+                  <span><span className="font-medium">{fmtDate(o.eventDate).slice(0, 5)}{o.eventTime ? ` ${o.eventTime}` : ""} · {o.customerName}</span><span className="block text-sm text-slate-600">{o.mamCount} mâm, {o.location}</span></span>
                   <StatusBadge s={o.status} />
                 </Link>
               </li>

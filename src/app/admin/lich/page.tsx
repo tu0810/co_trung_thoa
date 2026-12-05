@@ -43,7 +43,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               {mam > 0 && <div className={cn("mt-1 font-semibold text-leaf-700", over && "text-brand-700")}>{mam} mâm</div>}
               {over && <div className="text-xs text-brand-700">Quá {site.maxMamPerDay}</div>}
               {waiting > 0 && <div className="text-xs text-slate-600">{waiting} chờ cọc</div>}
-              <div className="hidden md:block">{list.slice(0, 2).map((o) => <div key={o.id} className="truncate text-xs text-slate-600">{o.customerName}</div>)}</div>
+              <div className="hidden md:block">{list.slice(0, 2).map((o) => <div key={o.id} className="truncate text-xs text-slate-600">{o.eventTime ? `${o.eventTime} ` : ""}{o.customerName}</div>)}</div>
             </Link>
           );
         })}
