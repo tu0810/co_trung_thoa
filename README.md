@@ -39,7 +39,9 @@ Seed lại từ đầu: `npm run db:seed` (xoá sạch dữ liệu cũ).
 - **Đơn hàng**: lọc theo trạng thái, ngày, còn nợ; sửa thông tin, cọc, đã trả, trạng thái; sửa món riêng từng khách; chi phí phát sinh.
 - **Lịch cỗ**: số mâm theo ngày, tô đỏ ngày quá tải. **Phiếu báo giá** `/bao-gia/[id]`: in hoặc gửi link, kèm mã VietQR chuyển cọc.
 - **Đi chợ**: chọn ngày → gộp nguyên liệu mọi đơn trong ngày, kèm tiền hàng ước tính, in được.
-- **Giá nguyên liệu**: bảng nhập giá theo ngày, nút copy giá hôm trước, hiện chênh lệch.
+- **Nhập hàng**: mỗi lần mua là một phiếu (ngày, nhà cung cấp hoặc mua lẻ, các dòng nguyên liệu / số lượng / đơn giá hoặc thành tiền, trả ngay). Nguyên liệu chưa có thì thêm ngay trong phiếu.
+- **Nhà cung cấp**: công nợ theo khoảng ngày bất kỳ (nợ đầu kỳ, nhập, trả, nợ cuối kỳ), sổ chi tiết, ghi trả tiền nhiều lần. Nợ âm = trả dư. Nhà đã có giao dịch không xóa được, chỉ ngừng lấy hàng.
+- **Bảng giá**: giá mới nhất của từng nguyên liệu, tự lấy từ phiếu nhập (bình quân nếu một ngày nhập nhiều lần); sửa tay khi cần.
 - **Nguyên liệu / Món ăn / Mâm mẫu**: CRUD, định mức nguyên liệu cho 1 mâm, upload ảnh (lưu `public/uploads`).
 
 ## Công thức

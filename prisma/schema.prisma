@@ -25,16 +25,19 @@ model Ingredient {
   unit      String // kg, con, lít, bó...
   prices    IngredientPrice[]
   dishes    DishIngredient[]
+  purchases PurchaseLine[]
   createdAt DateTime          @default(now())
 }
 
-// Giá nguyên liệu theo ngày (date = 00:00 UTC của ngày đó)
+// Giá nguyên liệu theo ngày (date = 00:00 UTC của ngày đó).
+// source NHAP: tự tính từ phiếu nhập của ngày đó (bình quân), TAY: nhập tay. Ngày có phiếu nhập thì giá nhập thắng.
 model IngredientPrice {
   id           String     @id @default(cuid())
   ingredientId String
   ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
   date         DateTime
   price        Int // VNĐ / 1 đơn vị
+  source       String     @default("TAY") // TAY | NHAP
 
   @@unique([ingredientId, date])
   @@index([date])
@@ -88,26 +91,26 @@ model MamTemplateDish {
 }
 
 model Order {
-  id            String         @id @default(cuid())
-  customerName  String
-  phone         String
-  eventDate     DateTime // ngày tổ chức (00:00 UTC)
-  location      String
-  mamCount      Int
-  pricePerMam   Int // giá bán/mâm (cố định khi tạo/chốt)
-  deposit       Int            @default(0) // tiền cọc
-  paid          Int            @default(0) // đã thanh toán thêm (ngoài cọc)
-  status        String         @default("BAO_GIA") // BAO_GIA | DA_COC | HOAN_THANH | HUY
-  note          String?
-  lockedCost    Int? // giá vốn (tiền hàng) chốt tại thời điểm chốt đơn
-  lockedAt      DateTime?
-  templateId    String?
-  template      MamTemplate?   @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  userId        String?
-  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  dishes        OrderDish[]
-  expenses      OrderExpense[]
-  createdAt     DateTime       @default(now())
+  id           String         @id @default(cuid())
+  customerName String
+  phone        String
+  eventDate    DateTime // ngày tổ chức (00:00 UTC)
+  location     String
+  mamCount     Int
+  pricePerMam  Int // giá bán/mâm (cố định khi tạo/chốt)
+  deposit      Int            @default(0) // tiền cọc
+  paid         Int            @default(0) // đã thanh toán thêm (ngoài cọc)
+  status       String         @default("BAO_GIA") // BAO_GIA | DA_COC | HOAN_THANH | HUY
+  note         String?
+  lockedCost   Int? // giá vốn (tiền hàng) chốt tại thời điểm chốt đơn
+  lockedAt     DateTime?
+  templateId   String?
+  template     MamTemplate?   @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  userId       String?
+  user         User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  dishes       OrderDish[]
+  expenses     OrderExpense[]
+  createdAt    DateTime       @default(now())
 
   @@index([eventDate])
 }
@@ -129,4 +132,57 @@ model OrderExpense {
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
   name    String
   amount  Int
+}
+
+// ---------- Nhập hàng & công nợ nhà cung cấp ----------
+
+model Supplier {
+  id          String            @id @default(cuid())
+  name        String            @unique
+  phone       String?
+  note        String?
+  openingDebt Int               @default(0) // nợ cũ từ trước khi dùng web
+  active      Boolean           @default(true)
+  purchases   Purchase[]
+  payments    SupplierPayment[]
+  createdAt   DateTime          @default(now())
+}
+
+// Phiếu nhập: một lần mua hàng. Không có nhà cung cấp = mua lẻ, trả ngay đủ tiền.
+model Purchase {
+  id         String         @id @default(cuid())
+  date       DateTime // 00:00 UTC của ngày nhập
+  supplierId String?
+  supplier   Supplier?      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  total      Int            @default(0) // Σ thành tiền các dòng
+  paidNow    Int            @default(0) // trả ngay lúc nhập
+  note       String?
+  lines      PurchaseLine[]
+  createdAt  DateTime       @default(now())
+
+  @@index([date])
+}
+
+model PurchaseLine {
+  id           String     @id @default(cuid())
+  purchaseId   String
+  purchase     Purchase   @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  quantity     Float // theo đơn vị của nguyên liệu
+  amount       Int // thành tiền
+  unitPrice    Int // = amount / quantity
+}
+
+// Một lần trả tiền cho nhà cung cấp, không gắn với phiếu nào
+model SupplierPayment {
+  id         String   @id @default(cuid())
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  date       DateTime
+  amount     Int
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([date])
 }

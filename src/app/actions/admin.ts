@@ -25,47 +25,10 @@ export async function saveIngredient(fd: FormData) {
 export async function deleteIngredient(fd: FormData) {
   await requireAdmin();
   const id = str(fd, "id");
-  const used = await prisma.dishIngredient.count({ where: { ingredientId: id } });
-  if (used) redirect(`/admin/nguyen-lieu?loi=${encodeURIComponent("Nguyên liệu đang dùng trong định mức món, không xóa được")}`);
+  const used = (await prisma.dishIngredient.count({ where: { ingredientId: id } })) + (await prisma.purchaseLine.count({ where: { ingredientId: id } }));
+  if (used) redirect(`/admin/nguyen-lieu?loi=${encodeURIComponent("Nguyên liệu đang có trong định mức món hoặc phiếu nhập, không xóa được")}`);
   await prisma.ingredient.delete({ where: { id } });
   revalidatePath("/admin/nguyen-lieu");
-}
-
-// ---------- Giá nguyên liệu theo ngày ----------
-export async function savePrices(fd: FormData) {
-  await requireAdmin();
-  const date = toDay(str(fd, "date"));
-  const ops = [];
-  for (const [k, v] of fd.entries()) {
-    if (!k.startsWith("p_") || String(v).trim() === "") continue;
-    const ingredientId = k.slice(2);
-    const price = int(fd, k);
-    ops.push(
-      prisma.ingredientPrice.upsert({
-        where: { ingredientId_date: { ingredientId, date } },
-        create: { ingredientId, date, price },
-        update: { price },
-      })
-    );
-  }
-  await prisma.$transaction(ops);
-  revalidatePath("/admin/gia");
-}
-
-/** Copy giá gần nhất trước ngày đó sang ngày đó (chỉ những nguyên liệu chưa có giá) */
-export async function copyPreviousPrices(fd: FormData) {
-  await requireAdmin();
-  const date = toDay(str(fd, "date"));
-  const [existing, before] = await Promise.all([
-    prisma.ingredientPrice.findMany({ where: { date } }),
-    prisma.ingredientPrice.findMany({ where: { date: { lt: date } }, orderBy: { date: "asc" } }),
-  ]);
-  const has = new Set(existing.map((e) => e.ingredientId));
-  const last = new Map<string, number>();
-  for (const b of before) last.set(b.ingredientId, b.price);
-  const data = [...last].filter(([id]) => !has.has(id)).map(([ingredientId, price]) => ({ ingredientId, date, price }));
-  if (data.length) await prisma.ingredientPrice.createMany({ data });
-  revalidatePath("/admin/gia");
 }
 
 // ---------- Món ----------

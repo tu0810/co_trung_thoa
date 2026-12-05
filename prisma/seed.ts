@@ -67,6 +67,7 @@ const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 async function main() {
   await prisma.$transaction([
+    prisma.supplierPayment.deleteMany(), prisma.purchaseLine.deleteMany(), prisma.purchase.deleteMany(), prisma.supplier.deleteMany(),
     prisma.orderExpense.deleteMany(), prisma.orderDish.deleteMany(), prisma.order.deleteMany(),
     prisma.mamTemplateDish.deleteMany(), prisma.mamTemplate.deleteMany(), prisma.dishIngredient.deleteMany(),
     prisma.dish.deleteMany(), prisma.ingredientPrice.deleteMany(), prisma.ingredient.deleteMany(), prisma.user.deleteMany(),
@@ -151,6 +152,24 @@ async function main() {
       },
     });
   }
+  // Nhà cung cấp mẫu + phiếu nhập 10 ngày gần đây + vài lần trả tiền
+  const sup = await Promise.all(
+    [["Cô Lan bán thịt", ["Thịt lợn ba chỉ", "Thịt lợn nạc vai", "Chân giò", "Thịt bò"]], ["Anh Tuấn gà vịt", ["Gà ta"]], ["Hàng khô chợ huyện", ["Măng khô", "Miến dong", "Nấm hương", "Mộc nhĩ", "Gạo nếp"]]].map(
+      async ([name, items]) => ({ id: (await prisma.supplier.create({ data: { name: name as string } })).id, items: items as string[] })
+    )
+  );
+  for (let d = -10; d <= -1; d += 3)
+    for (const sp of sup) {
+      const lines = sp.items.map((n) => {
+        const quantity = Math.round((2 + rnd() * 8) * 10) / 10;
+        const unitPrice = Math.round((basePrice.get(ing.get(n)!)! * (0.95 + rnd() * 0.1)) / 1000) * 1000;
+        return { ingredientId: ing.get(n)!, quantity, unitPrice, amount: Math.round(quantity * unitPrice) };
+      });
+      const total = lines.reduce((t, l) => t + l.amount, 0);
+      await prisma.purchase.create({ data: { date: day(d), supplierId: sp.id, total, paidNow: rnd() < 0.3 ? total : 0, lines: { create: lines } } });
+      for (const l of lines) await prisma.ingredientPrice.upsert({ where: { ingredientId_date: { ingredientId: l.ingredientId, date: day(d) } }, create: { ingredientId: l.ingredientId, date: day(d), price: l.unitPrice, source: "NHAP" }, update: { price: l.unitPrice, source: "NHAP" } });
+    }
+  await prisma.supplierPayment.createMany({ data: sup.map((sp, i) => ({ supplierId: sp.id, date: day(-2), amount: (i + 1) * 1000000, note: "Trả bớt" })) });
   console.log("Seed xong. Admin: admin@covinhninh.vn / admin123");
 }
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { shoppingList } from "@/lib/cost";
+import { boughtOn } from "@/lib/purchases";
 import { addDays, fmtDate, num, toDay, todayStr, vnd } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,8 +11,9 @@ import { StatusBadge } from "@/components/status-badge";
 
 export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ ngay?: string; bg?: string }> }) {
   const { ngay = todayStr(), bg = "" } = await searchParams;
-  const statuses = bg ? ["DA_COC", "HOAN_THANH", "BAO_GIA"] : ["DA_COC", "HOAN_THANH"];
-  const { orders, items, total } = await shoppingList(toDay(ngay), statuses);
+  const statuses = bg ? ["DA_COC", "HOAN_THANH", "BAO_GIA", "MOI"] : ["DA_COC", "HOAN_THANH"];
+  const [{ orders, items, total }, bought] = await Promise.all([shoppingList(toDay(ngay), statuses), boughtOn(ngay)]);
+  const missingCount = items.filter((i) => i.qty - (bought.get(i.id) ?? 0) > 0.0001).length;
   const mam = orders.reduce((s, o) => s + o.mamCount, 0);
   const q = (d: string) => `?ngay=${d}${bg ? "&bg=1" : ""}`;
 
@@ -27,6 +29,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         </form>
         <Link href={q(addDays(ngay, 1))} className={buttonVariants({ variant: "outline", size: "sm" })}>Hôm sau →</Link>
         <PrintButton />
+        {orders.length > 0 && missingCount > 0 && <Link href={`/admin/nhap/moi?ngay=${ngay}&dicho=1`} className={buttonVariants({ size: "sm" })}>Tạo phiếu nhập {missingCount} món còn thiếu</Link>}
       </div>
 
       {orders.length === 0 ? (
@@ -47,14 +50,16 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           </Card>
           <Table>
             <thead>
-              <tr><Th>#</Th><Th>Nguyên liệu</Th><Th className="text-right">Số lượng cần mua</Th><Th>Đơn vị</Th><Th className="text-right">Giá mới nhất</Th><Th className="text-right">Thành tiền</Th><Th className="print:table-cell hidden">✓</Th></tr>
+              <tr><Th>#</Th><Th>Nguyên liệu</Th><Th className="text-right">Cần</Th><Th className="text-right print:hidden">Đã nhập</Th><Th className="text-right">Còn thiếu</Th><Th>Đơn vị</Th><Th className="text-right">Giá mới nhất</Th><Th className="text-right">Thành tiền</Th><Th className="print:table-cell hidden">✓</Th></tr>
             </thead>
             <tbody>
               {items.map((i, idx) => (
                 <tr key={i.name}>
                   <Td>{idx + 1}</Td>
                   <Td className="font-medium">{i.name}</Td>
-                  <Td className="text-right font-semibold">{num(i.qty)}</Td>
+                  <Td className="text-right">{num(i.qty)}</Td>
+                  <Td className="text-right text-leaf-700 print:hidden">{bought.get(i.id) ? num(bought.get(i.id)!) : ""}</Td>
+                  <Td className="text-right font-semibold">{i.qty - (bought.get(i.id) ?? 0) > 0.0001 ? num(i.qty - (bought.get(i.id) ?? 0)) : "✓"}</Td>
                   <Td>{i.unit}</Td>
                   <Td className="text-right">{i.price ? vnd(i.price) : <span className="text-brand-600">chưa có giá</span>}</Td>
                   <Td className="text-right">{vnd(i.total)}</Td>
@@ -62,12 +67,12 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
                 </tr>
               ))}
               <tr>
-                <Td colSpan={5} className="text-right font-semibold">Tổng tiền hàng ước tính</Td>
+                <Td colSpan={7} className="text-right font-semibold print:hidden">Tổng tiền hàng ước tính</Td><Td colSpan={6} className="hidden text-right font-semibold print:table-cell">Tổng tiền hàng ước tính</Td>
                 <Td className="text-right text-lg font-bold text-amber-700">{vnd(total)}</Td>
               </tr>
             </tbody>
           </Table>
-          <p className="text-xs text-slate-500">Số lượng = Σ (định mức món cho 1 mâm × số mâm) cộng gộp các đơn trong ngày. Giá theo bảng giá nguyên liệu mới nhất.</p>
+          <p className="text-xs text-slate-500">Cần = Σ (định mức món cho 1 mâm × số mâm) các đơn trong ngày. Đã nhập = số lượng trên phiếu nhập cùng ngày. Giá theo lần nhập gần nhất.</p>
         </>
       )}
     </div>

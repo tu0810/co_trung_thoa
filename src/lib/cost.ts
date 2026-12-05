@@ -38,11 +38,12 @@ export async function shoppingList(day: Date, statuses: string[]) {
     orderBy: { createdAt: "asc" },
   });
   const prices = await latestPrices();
-  const agg = new Map<string, { name: string; unit: string; qty: number; price: number }>();
+  const agg = new Map<string, { id: string; name: string; unit: string; qty: number; price: number }>();
   for (const o of orders)
     for (const od of o.dishes)
       for (const di of od.dish.ingredients) {
         const cur = agg.get(di.ingredientId) ?? {
+          id: di.ingredientId,
           name: di.ingredient.name,
           unit: di.ingredient.unit,
           qty: 0,

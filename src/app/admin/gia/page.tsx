@@ -1,69 +1,67 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { savePrices, copyPreviousPrices } from "@/app/actions/admin";
-import { addDays, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
-import { MoneyInput } from "@/components/ui/money-input";
+import { setManualPrice } from "@/app/actions/purchases";
+import { fmtDate, vnd } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Table, Td, Th } from "@/components/ui/table";
 
-export default async function PricesPage({ searchParams }: { searchParams: Promise<{ ngay?: string }> }) {
-  const ngay = (await searchParams).ngay || todayStr();
-  const date = toDay(ngay);
-  const [ingredients, todays, before] = await Promise.all([
+/** Bảng giá: mỗi nguyên liệu một dòng, giá mới nhất lấy từ phiếu nhập (hoặc giá sửa tay) */
+export default async function PricesPage({ searchParams }: { searchParams: Promise<{ q?: string; loi?: string }> }) {
+  const { q = "", loi } = await searchParams;
+  const [ingredients, prices] = await Promise.all([
     prisma.ingredient.findMany({ orderBy: { name: "asc" } }),
-    prisma.ingredientPrice.findMany({ where: { date } }),
-    prisma.ingredientPrice.findMany({ where: { date: { lt: date } }, orderBy: { date: "asc" } }),
+    prisma.ingredientPrice.findMany({ orderBy: { date: "asc" } }),
   ]);
-  const cur = new Map(todays.map((p) => [p.ingredientId, p.price]));
-  const prev = new Map<string, { price: number; date: Date }>();
-  for (const b of before) prev.set(b.ingredientId, { price: b.price, date: b.date });
-  const missing = ingredients.filter((i) => !cur.has(i.id)).length;
+  // Hai lần giá gần nhất của từng nguyên liệu để thấy giá lên hay xuống
+  const hist = new Map<string, { price: number; date: Date; source: string }[]>();
+  for (const p of prices) hist.set(p.ingredientId, [...(hist.get(p.ingredientId) ?? []).slice(-1), p]);
+  const key = q.trim().toLowerCase();
+  const rows = ingredients.filter((i) => !key || i.name.toLowerCase().includes(key));
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Giá nguyên liệu theo ngày</h1>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`?ngay=${addDays(ngay, -1)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>← Hôm trước</Link>
-        <form className="flex gap-2">
-          <Input type="date" name="ngay" defaultValue={ngay} className="w-44" />
-          <Button size="sm" variant="outline">Xem</Button>
-        </form>
-        <Link href={`?ngay=${addDays(ngay, 1)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Hôm sau →</Link>
-        <form action={copyPreviousPrices}>
-          <input type="hidden" name="date" value={ngay} />
-          <Button size="sm" variant="secondary" disabled={missing === 0}>Copy giá hôm trước ({missing} chưa có giá)</Button>
-        </form>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Bảng giá nguyên liệu</h1>
+        <Link href="/admin/nhap/moi" className={buttonVariants()}>Tạo phiếu nhập</Link>
       </div>
-
-      <form action={savePrices} className="space-y-3">
-        <input type="hidden" name="date" value={ngay} />
-        <Table>
-          <thead>
-            <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>Giá gần nhất trước đó</Th><Th>Giá ngày {fmtDate(date)} </Th><Th>Chênh lệch</Th></tr>
-          </thead>
-          <tbody>
-            {ingredients.map((i) => {
-              const p = prev.get(i.id);
-              const c = cur.get(i.id);
-              const diff = p && c != null ? c - p.price : null;
-              return (
-                <tr key={i.id}>
-                  <Td className="font-medium">{i.name}</Td>
-                  <Td>{i.unit}</Td>
-                  <Td className="text-slate-500">{p ? `${vnd(p.price)} (${fmtDate(p.date)})` : "—"}</Td>
-                  <Td><MoneyInput name={`p_${i.id}`} defaultValue={c} placeholder={p ? String(p.price) : ""} aria-label={`Giá ${i.name}`} className="w-36" /></Td>
-                  <Td className={diff == null ? "" : diff > 0 ? "text-brand-600" : diff < 0 ? "text-green-700" : "text-slate-400"}>
-                    {diff == null ? "" : (diff > 0 ? "+" : "") + vnd(diff)}
-                  </Td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
-        <Button>Lưu giá ngày {fmtDate(date)}</Button>
-        <p className="text-xs text-slate-500">Ô để trống sẽ không lưu. Bấm Tab để nhảy nhanh giữa các ô.</p>
+      <p className="max-w-2xl text-sm text-slate-600">
+        Giá tự cập nhật mỗi khi bạn lưu phiếu nhập. Chỉ sửa tay khi không mua mà vẫn muốn báo giá theo giá chợ mới; giá sửa tay tính cho hôm nay. Đơn đã chốt giá vốn không bị ảnh hưởng.
+      </p>
+      {loi && <p className="rounded bg-brand-50 p-2 text-sm text-brand-800">{loi}</p>}
+      <form className="flex gap-2">
+        <Input name="q" defaultValue={q} placeholder="Tìm nguyên liệu" className="max-w-xs" />
+        <Button variant="outline">Tìm</Button>
       </form>
+      <Table>
+        <thead><tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th className="text-right">Giá mới nhất</Th><Th>Cập nhật</Th><Th className="text-right">So lần trước</Th><Th>Sửa giá hôm nay</Th></tr></thead>
+        <tbody>
+          {rows.map((i) => {
+            const h = hist.get(i.id) ?? [];
+            const cur = h.at(-1);
+            const diff = cur && h.length > 1 ? cur.price - h[0].price : null;
+            return (
+              <tr key={i.id}>
+                <Td className="font-medium">{i.name}</Td>
+                <Td>{i.unit}</Td>
+                <Td className="whitespace-nowrap text-right font-semibold">{cur ? vnd(cur.price) : <span className="font-normal text-brand-700">chưa có giá</span>}</Td>
+                <Td className="whitespace-nowrap text-slate-600">{cur ? `${fmtDate(cur.date)} · ${cur.source === "NHAP" ? "phiếu nhập" : "sửa tay"}` : ""}</Td>
+                <Td className={`whitespace-nowrap text-right ${diff == null || diff === 0 ? "text-slate-400" : diff > 0 ? "text-brand-700" : "text-leaf-700"}`}>
+                  {diff == null ? "" : (diff > 0 ? "+" : "") + vnd(diff)}
+                </Td>
+                <Td>
+                  <form action={setManualPrice} className="flex gap-2">
+                    <input type="hidden" name="ingredientId" value={i.id} />
+                    <MoneyInput name="price" aria-label={`Giá mới ${i.name}`} className="w-32" />
+                    <Button size="sm" variant="outline">Lưu</Button>
+                  </form>
+                </Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
     </div>
   );
 }

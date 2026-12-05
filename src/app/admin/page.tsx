@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
 import { mamByDay } from "@/lib/orders";
+import { supplierBalances } from "@/lib/purchases";
 import { site } from "@/config/site";
 import { markCalled } from "@/app/actions/admin";
 import { ACTIVE_STATUSES, addDays, dayStr, debtOf, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
@@ -51,6 +52,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     rows.set(k, row);
   }
   const profit = revenue - cost - other;
+  // Tiền chợ thực chi: tổng phiếu nhập trong khoảng ngày (chỉ có từ khi bắt đầu nhập phiếu)
+  const [spent, supplierDebt] = await Promise.all([
+    prisma.purchase.aggregate({ where: { date: { gte: toDay(tu), lte: toDay(den) } }, _sum: { total: true } }).then((r) => r._sum.total ?? 0),
+    supplierBalances(null, null).then((l) => l.reduce((s, x) => s + Math.max(0, x.closing), 0)),
+  ]);
 
   const today = toDay(todayStr());
   const soon = toDay(addDays(todayStr(), 30));
@@ -66,9 +72,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const tiles = [
     ["Doanh thu", revenue, "text-brand-700"],
-    ["Tiền hàng", cost, "text-amber-600"],
+    ["Tiền hàng (theo định mức)", cost, "text-amber-600"],
+    ["Tiền chợ thực chi (phiếu nhập)", spent, "text-slate-700"],
     ["Chi phí khác", other, "text-slate-600"],
     ["Lãi", profit, profit >= 0 ? "text-green-700" : "text-brand-700"],
+    ["Đang nợ nhà cung cấp", supplierDebt, "text-brand-700"],
   ] as const;
 
   return (
@@ -149,7 +157,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Button>Xem</Button>
       </form>
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
         {tiles.map(([label, v, color]) => (
           <Card key={label} className="p-4">
             <div className="text-sm text-slate-500">{label}</div>

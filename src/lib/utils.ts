@@ -17,6 +17,23 @@ export const dayStr = (d: Date) => d.toISOString().slice(0, 10);
 /** Hôm nay theo giờ Việt Nam, dạng "YYYY-MM-DD" */
 export const todayStr = () => dayStr(new Date(Date.now() + 7 * 3600 * 1000));
 export const addDays = (s: string, n: number) => dayStr(new Date(toDay(s).getTime() + n * 86400000));
+/** Các khoảng ngày hay dùng. Tuần/tháng tính trọn kỳ để gồm cả phiếu ghi trước cho ngày cỗ sắp tới. */
+export function datePresets(today = todayStr()) {
+  const d = toDay(today);
+  const monday = addDays(today, -((d.getUTCDay() + 6) % 7));
+  const m0 = today.slice(0, 8) + "01";
+  const prevEnd = addDays(m0, -1);
+  const next = toDay(m0);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return [
+    { label: "Hôm nay", tu: today, den: today },
+    { label: "Tuần này", tu: monday, den: addDays(monday, 6) },
+    { label: "Tháng này", tu: m0, den: addDays(dayStr(next), -1) },
+    { label: "Tháng trước", tu: prevEnd.slice(0, 8) + "01", den: prevEnd },
+  ];
+}
+/** Số lượng: tối đa 2 chữ số lẻ, dấu phẩy kiểu Việt */
+export const qtyStr = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(n);
 export const fmtDate = (d: Date) => dayStr(d).split("-").reverse().join("/");
 
 /** Ngày theo giờ Việt Nam của một thời điểm, dạng "YYYY-MM-DD" */
