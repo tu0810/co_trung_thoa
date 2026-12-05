@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Carrot, CalendarDays, ChefHat, ClipboardList, ExternalLink, House, Menu, PackagePlus, Printer, Receipt, ShoppingBasket, Store, Tags, Users, Utensils } from "lucide-react";
+import { ChartColumn, Carrot, CalendarDays, ChefHat, ClipboardList, ExternalLink, House, Menu, PackagePlus, Printer, Receipt, ShoppingBasket, Store, Tags, Users, Utensils } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out-button";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,7 @@ const NAV = [
   ["/admin/don", "Đơn hàng", ClipboardList],
   ["/admin/lich", "Lịch cỗ", CalendarDays],
   ["/admin/di-cho", "Đi chợ", ShoppingBasket],
+  ["/admin/bao-cao", "Báo cáo", ChartColumn],
   ["/admin/phieu-bep", "Phiếu bếp, giao", Printer],
   ["/admin/nhap", "Nhập hàng", PackagePlus],
   ["/admin/nha-cung-cap", "Nhà cung cấp", Store],
