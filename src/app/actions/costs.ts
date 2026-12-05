@@ -92,3 +92,15 @@ export async function deleteWorkerPayment(fd: FormData) {
   await audit(`Xóa lần trả công ${vnd(p.amount)}`, p.worker.name, `/admin/nhan-cong/${p.workerId}`);
   refresh();
 }
+
+// ---------- Kiểm kho ----------
+/** Ghi số lượng thực còn trong kho cuối ngày (thường là hôm nay) */
+export async function countStock(fd: FormData) {
+  await requireAdmin();
+  const ingredientId = str(fd, "ingredientId");
+  const raw = str(fd, "quantity").replace(",", ".");
+  if (raw === "" || isNaN(Number(raw)) || Number(raw) < 0) return;
+  const c = await prisma.stockCount.create({ data: { ingredientId, quantity: Number(raw), date: day(fd), note: str(fd, "note") || null }, include: { ingredient: true } });
+  await audit(`Kiểm kho: ${c.ingredient.name} còn ${c.quantity} ${c.ingredient.unit}`, undefined, "/admin/ton-kho");
+  refresh();
+}

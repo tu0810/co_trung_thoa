@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { latestPrices } from "@/lib/cost";
+import { latestPrices, wasteFactor } from "@/lib/cost";
 import { saveDish, deleteDish } from "@/app/actions/admin";
 import { Card } from "@/components/ui/card";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -38,7 +38,7 @@ export default async function DishEdit({ params }: { params: Promise<{ id: strin
         <Card className="space-y-2 p-4">
           <div className="font-semibold">Định mức nguyên liệu cho 1 mâm</div>
           <RecipeEditor
-            ingredients={ingredients.map((i) => ({ ...i, price: prices.get(i.id) ?? 0 }))}
+            ingredients={ingredients.map((i) => ({ ...i, price: (prices.get(i.id) ?? 0) * wasteFactor(i.wastePct) }))}
             initial={dish?.ingredients.map((r) => ({ ingId: r.ingredientId, qty: r.quantity })) ?? []}
           />
         </Card>

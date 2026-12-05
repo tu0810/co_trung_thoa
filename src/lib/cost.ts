@@ -12,12 +12,19 @@ export async function latestPrices(at?: Date): Promise<Map<string, number>> {
   return map;
 }
 
+/** Hệ số mua thêm vì hao hụt sơ chế: 1 / (1 − %hao hụt) */
+export const wasteFactor = (pct: number) => 1 / (1 - Math.min(90, Math.max(0, pct)) / 100);
+export async function wasteFactors() {
+  const ings = await prisma.ingredient.findMany({ where: { wastePct: { gt: 0 } }, select: { id: true, wastePct: true } });
+  return new Map(ings.map((i) => [i.id, wasteFactor(i.wastePct)]));
+}
+
 /** Trả về hàm tính tiền hàng 1 mâm theo danh sách món (nạp định mức + giá 1 lần, dùng cho nhiều đơn) */
 export async function costCalculator(prices?: Map<string, number>) {
   const p = prices ?? (await latestPrices());
-  const recipes = await prisma.dishIngredient.findMany();
+  const [recipes, waste] = await Promise.all([prisma.dishIngredient.findMany(), wasteFactors()]);
   const perDish = new Map<string, number>();
-  for (const r of recipes) perDish.set(r.dishId, (perDish.get(r.dishId) ?? 0) + r.quantity * (p.get(r.ingredientId) ?? 0));
+  for (const r of recipes) perDish.set(r.dishId, (perDish.get(r.dishId) ?? 0) + r.quantity * (waste.get(r.ingredientId) ?? 1) * (p.get(r.ingredientId) ?? 0));
   return { perDish, perMam: (dishIds: string[]) => dishIds.reduce((s, id) => s + (perDish.get(id) ?? 0), 0) };
 }
 
@@ -49,7 +56,7 @@ export async function shoppingList(day: Date, statuses: string[]) {
           qty: 0,
           price: prices.get(di.ingredientId) ?? 0,
         };
-        cur.qty += di.quantity * o.mamCount;
+        cur.qty += di.quantity * wasteFactor(di.ingredient.wastePct) * o.mamCount;
         agg.set(di.ingredientId, cur);
       }
   const items = [...agg.values()]

@@ -1,5 +1,6 @@
 import { purchaseFormData } from "@/lib/purchase-form-data";
 import { boughtOn } from "@/lib/purchases";
+import { stockBefore } from "@/lib/stock";
 import { shoppingList } from "@/lib/cost";
 import { ACTIVE_STATUSES, toDay, todayStr } from "@/lib/utils";
 import { PurchaseForm, type Line } from "@/components/purchase-form";
@@ -11,9 +12,9 @@ export default async function NewPurchase({ searchParams }: { searchParams: Prom
   let lines: Line[] = [];
   if (sp.dicho) {
     // Lấy sẵn các thứ còn thiếu trong danh sách đi chợ của ngày đó
-    const [{ items }, bought] = await Promise.all([shoppingList(toDay(date), ACTIVE_STATUSES), boughtOn(date)]);
+    const [{ items }, bought, stock] = await Promise.all([shoppingList(toDay(date), ACTIVE_STATUSES), boughtOn(date), stockBefore(date)]);
     lines = items
-      .map((i) => ({ ...i, missing: i.qty - (bought.get(i.id) ?? 0) }))
+      .map((i) => ({ ...i, missing: i.qty - (bought.get(i.id) ?? 0) - Math.max(0, stock.get(i.id)?.qty ?? 0) }))
       .filter((i) => i.missing > 0.0001)
       .map((i) => {
         const qty = Math.round(i.missing * 100) / 100;

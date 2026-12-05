@@ -16,16 +16,22 @@ export default async function IngredientsPage({ searchParams }: { searchParams: 
         <Input name="unit" placeholder="Đơn vị (kg, con, bó...)" required className="max-w-48" />
         <Button>Thêm</Button>
       </form>
+      <p className="max-w-3xl text-sm text-slate-600">
+        <b>Hao hụt</b>: phần bỏ đi khi sơ chế (xương, vỏ, nhặt rau). Ví dụ gà hao 20% thì định mức 1 kg thịt sẽ phải mua 1,25 kg, tiền hàng cũng tính theo đó. Đơn đã chốt giá không đổi.
+        <b> Theo dõi tồn</b>: bật cho đồ khô, gia vị để lâu (gạo, mắm, măng khô). Đi chợ sẽ trừ phần còn trong kho. Xem và kiểm kê ở trang <a href="/admin/ton-kho" className="underline">Tồn kho</a>.
+      </p>
       <Table>
-        <thead><tr><Th>Tên</Th><Th>Đơn vị</Th><Th>Dùng trong</Th><Th></Th></tr></thead>
+        <thead><tr><Th>Tên, đơn vị, hao hụt khi sơ chế, theo dõi tồn kho</Th><Th>Dùng trong</Th><Th></Th></tr></thead>
         <tbody>
           {list.map((i) => (
             <tr key={i.id}>
-              <Td colSpan={2}>
-                <form action={saveIngredient} className="flex gap-2">
+              <Td>
+                <form action={saveIngredient} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="id" value={i.id} />
-                  <Input name="name" defaultValue={i.name} required />
-                  <Input name="unit" defaultValue={i.unit} required className="w-28" />
+                  <Input name="name" defaultValue={i.name} required aria-label="Tên" className="w-56" />
+                  <Input name="unit" defaultValue={i.unit} required aria-label="Đơn vị" className="w-24" />
+                  <label className="flex items-center gap-1 text-sm">Hao hụt <Input name="wastePct" type="number" min={0} max={90} defaultValue={i.wastePct} aria-label={`Phần trăm hao hụt ${i.name}`} className="w-16 text-right" />%</label>
+                  <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="trackStock" defaultChecked={i.trackStock} className="accent-leaf-700" /> Theo dõi tồn</label>
                   <Button size="sm" variant="outline">Lưu</Button>
                 </form>
               </Td>

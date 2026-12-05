@@ -18,7 +18,7 @@ export async function saveIngredient(fd: FormData) {
   const id = str(fd, "id");
   const data = { name: str(fd, "name"), unit: str(fd, "unit") };
   if (!data.name || !data.unit) return;
-  if (id) await prisma.ingredient.update({ where: { id }, data });
+  if (id) await prisma.ingredient.update({ where: { id }, data: { ...data, trackStock: fd.get("trackStock") === "on", wastePct: Math.min(90, Math.max(0, int(fd, "wastePct"))) } });
   else await prisma.ingredient.create({ data });
   revalidatePath("/admin/nguyen-lieu");
 }
