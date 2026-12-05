@@ -1,0 +1,132 @@
+// Mặc định dùng SQLite để chạy local nhanh.
+// Muốn dùng PostgreSQL: đổi provider = "postgresql" và DATABASE_URL trong .env (xem README).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("USER") // ADMIN | USER
+  createdAt    DateTime @default(now())
+  orders       Order[]
+}
+
+model Ingredient {
+  id        String            @id @default(cuid())
+  name      String            @unique
+  unit      String // kg, con, lít, bó...
+  prices    IngredientPrice[]
+  dishes    DishIngredient[]
+  createdAt DateTime          @default(now())
+}
+
+// Giá nguyên liệu theo ngày (date = 00:00 UTC của ngày đó)
+model IngredientPrice {
+  id           String     @id @default(cuid())
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  date         DateTime
+  price        Int // VNĐ / 1 đơn vị
+
+  @@unique([ingredientId, date])
+  @@index([date])
+}
+
+model Dish {
+  id          String            @id @default(cuid())
+  name        String            @unique
+  description String?
+  image       String?
+  category    String? // Món chính, Canh, Xôi, Tráng miệng...
+  price       Int               @default(0) // giá bán tham khảo cho 1 mâm
+  ingredients DishIngredient[]
+  templates   MamTemplateDish[]
+  orderDishes OrderDish[]
+  createdAt   DateTime          @default(now())
+}
+
+// Định mức nguyên liệu của món cho 1 mâm
+model DishIngredient {
+  id           String     @id @default(cuid())
+  dishId       String
+  dish         Dish       @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  quantity     Float
+
+  @@unique([dishId, ingredientId])
+}
+
+model MamTemplate {
+  id          String            @id @default(cuid())
+  name        String
+  description String?
+  image       String?
+  pricePerMam Int
+  active      Boolean           @default(true)
+  dishes      MamTemplateDish[]
+  orders      Order[]
+  createdAt   DateTime          @default(now())
+}
+
+model MamTemplateDish {
+  id         String      @id @default(cuid())
+  templateId String
+  template   MamTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  dishId     String
+  dish       Dish        @relation(fields: [dishId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, dishId])
+}
+
+model Order {
+  id            String         @id @default(cuid())
+  customerName  String
+  phone         String
+  eventDate     DateTime // ngày tổ chức (00:00 UTC)
+  location      String
+  mamCount      Int
+  pricePerMam   Int // giá bán/mâm (cố định khi tạo/chốt)
+  deposit       Int            @default(0) // tiền cọc
+  paid          Int            @default(0) // đã thanh toán thêm (ngoài cọc)
+  status        String         @default("BAO_GIA") // BAO_GIA | DA_COC | HOAN_THANH | HUY
+  note          String?
+  lockedCost    Int? // giá vốn (tiền hàng) chốt tại thời điểm chốt đơn
+  lockedAt      DateTime?
+  templateId    String?
+  template      MamTemplate?   @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  userId        String?
+  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  dishes        OrderDish[]
+  expenses      OrderExpense[]
+  createdAt     DateTime       @default(now())
+
+  @@index([eventDate])
+}
+
+model OrderDish {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dishId  String
+  dish    Dish   @relation(fields: [dishId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, dishId])
+}
+
+// Chi phí phát sinh: nhân công, thuê bàn ghế, vận chuyển...
+model OrderExpense {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name    String
+  amount  Int
+}
