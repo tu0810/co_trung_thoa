@@ -15,12 +15,13 @@ export async function stockBefore(day: string) {
   });
   if (!ings.length) return new Map<string, { qty: number; lastCount: { date: Date; quantity: number } | null }>();
   const ids = ings.map((i) => i.id);
-  const [lines, orders] = await Promise.all([
+  const [lines, orders, extras] = await Promise.all([
     prisma.purchaseLine.findMany({ where: { ingredientId: { in: ids }, purchase: { date: { lt: end } } }, include: { purchase: { select: { date: true } } } }),
     prisma.order.findMany({
       where: { status: { in: ACTIVE_STATUSES }, eventDate: { lt: end } },
       select: { eventDate: true, mamCount: true, dishes: { select: { dish: { select: { ingredients: { where: { ingredientId: { in: ids } } } } } } } },
     }),
+    prisma.shoppingExtra.findMany({ where: { ingredientId: { in: ids }, date: { lt: end } }, select: { ingredientId: true, date: true, quantity: true } }),
   ]);
   const out = new Map<string, { qty: number; lastCount: { date: Date; quantity: number } | null }>();
   for (const i of ings) {
@@ -32,6 +33,8 @@ export async function stockBefore(day: string) {
     for (const o of orders)
       if (after(o.eventDate))
         for (const d of o.dishes) for (const r of d.dish.ingredients) if (r.ingredientId === i.id) qty -= r.quantity * f * o.mamCount;
+    // Đồ thêm tay trong danh sách đi chợ cũng coi là đã dùng
+    for (const e of extras) if (e.ingredientId === i.id && after(e.date)) qty -= e.quantity;
     out.set(i.id, { qty: Math.round(qty * 100) / 100, lastCount: c ? { date: c.date, quantity: c.quantity } : null });
   }
   return out;

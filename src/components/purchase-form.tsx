@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { savePurchase } from "@/app/actions/purchases";
 import { Button } from "@/components/ui/button";
@@ -29,9 +29,28 @@ export function PurchaseForm({ ingredients, suppliers, initial }: Props) {
   const [lines, setLines] = useState<Line[]>(initial.lines.length ? initial.lines : [empty(), empty(), empty()]);
   const [paidNow, setPaidNow] = useState<number | null>(initial.paidNow || null);
   const byName = new Map(ingredients.map((i) => [i.name.toLowerCase(), i]));
+  const listRef = useRef<HTMLUListElement>(null);
+  const focusRow = useRef<number | null>(null);
+
+  // Enter trong 1 dòng: nhảy sang ô tên dòng dưới (hết dòng thì thêm dòng mới), không gửi form
+  const onKeyDown = (e: React.KeyboardEvent<HTMLUListElement>) => {
+    if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    const row = Number(e.target.closest("li")?.dataset.row ?? -1);
+    focusRow.current = row + 1;
+    if (row + 1 >= lines.length) setLines((ls) => [...ls, empty()]);
+    else listRef.current?.querySelector<HTMLInputElement>(`li[data-row="${row + 1}"] input[list]`)?.focus();
+  };
+  useEffect(() => {
+    if (focusRow.current == null) return;
+    listRef.current?.querySelector<HTMLInputElement>(`li[data-row="${focusRow.current}"] input[list]`)?.focus();
+    focusRow.current = null;
+  }, [lines.length]);
 
   const set = (i: number, f: (l: Line) => Line) => setLines((ls) => ls.map((l, j) => (j === i ? f(l) : l)));
-  const setName = (i: number, name: string) =>
+  const setName = (i: number, name: string) => {
+    // Gõ vào dòng cuối thì tự thêm 1 dòng trống bên dưới
+    if (i === lines.length - 1 && name.trim()) setLines((ls) => [...ls, empty()]);
     set(i, (l) => {
       const ing = byName.get(name.trim().toLowerCase());
       if (!ing) return { ...l, name, ingId: "", unit: l.ingId ? "" : l.unit };
@@ -39,6 +58,7 @@ export function PurchaseForm({ ingredients, suppliers, initial }: Props) {
       const price = l.price ?? (ing.price || null);
       return { ...l, name: ing.name, ingId: ing.id, unit: ing.unit, price, amount: price != null && num(l.qty) ? Math.round(num(l.qty) * price) : l.amount };
     });
+  };
   const setQty = (i: number, qty: string) => set(i, (l) => ({ ...l, qty, amount: l.price != null ? Math.round(num(qty) * l.price) : l.amount }));
   const setPrice = (i: number, price: number | null) => set(i, (l) => ({ ...l, price, amount: price != null ? Math.round(num(l.qty) * price) : null }));
   // Chợ hay báo tổng tiền: gõ thành tiền thì tự chia ra đơn giá
@@ -71,11 +91,11 @@ export function PurchaseForm({ ingredients, suppliers, initial }: Props) {
         <div className="hidden grid-cols-[minmax(0,2fr)_90px_110px_140px_150px_36px] gap-2 px-1 pb-1 text-sm text-slate-600 md:grid">
           <span>Nguyên liệu</span><span>Đơn vị</span><span>Số lượng</span><span>Đơn giá</span><span>Thành tiền</span><span />
         </div>
-        <ul className="space-y-3 md:space-y-2">
+        <ul ref={listRef} onKeyDown={onKeyDown} className="space-y-3 md:space-y-2">
           {lines.map((l, i) => {
             const isNew = l.name.trim() !== "" && !l.ingId;
             return (
-              <li key={i} className="grid grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-[minmax(0,2fr)_90px_110px_140px_150px_36px] md:items-center md:border-0 md:p-1">
+              <li key={i} data-row={i} className="grid grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-[minmax(0,2fr)_90px_110px_140px_150px_36px] md:items-center md:border-0 md:p-1">
                 <input type="hidden" name="lineIng" value={l.ingId} />
                 <input type="hidden" name="lineName" value={l.name.trim()} />
                 <input type="hidden" name="lineUnit" value={l.unit} />

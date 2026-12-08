@@ -31,7 +31,10 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Nhập hàng</h1>
-        <Link href="/admin/nhap/moi" className={buttonVariants()}>Tạo phiếu nhập</Link>
+        <div className="flex gap-2">
+          <Link href="/admin/di-cho" className={buttonVariants({ variant: "outline" })}>Danh sách đi chợ</Link>
+          <Link href="/admin/nhap/moi" className={buttonVariants()}>Tạo phiếu nhập</Link>
+        </div>
       </div>
       <RangeFilter tu={tu} den={den} extra={ncc ? { ncc } : {}}>
         <div>

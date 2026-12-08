@@ -55,6 +55,8 @@ export async function savePurchase(_: PurchaseState, fd: FormData): Promise<Purc
       else {
         if (!units[i]) return { error: `Dòng ${i + 1}: "${names[i]}" là nguyên liệu mới, nhập đơn vị (kg, con, bó...).` };
         ingredientId = (await prisma.ingredient.create({ data: { name: names[i], unit: units[i] } })).id;
+        // Đồ thêm tay trong danh sách đi chợ cùng tên: nối vào nguyên liệu vừa tạo
+        await prisma.shoppingExtra.updateMany({ where: { name: names[i], ingredientId: null }, data: { ingredientId } });
       }
     }
     lines.push({ ingredientId, quantity: qtys[i], amount: amounts[i], unitPrice: Math.round(amounts[i] / qtys[i]) });

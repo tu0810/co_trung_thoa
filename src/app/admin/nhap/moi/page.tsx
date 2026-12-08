@@ -1,24 +1,22 @@
 import { purchaseFormData } from "@/lib/purchase-form-data";
-import { boughtOn } from "@/lib/purchases";
-import { stockBefore } from "@/lib/stock";
-import { shoppingList } from "@/lib/cost";
-import { ACTIVE_STATUSES, toDay, todayStr } from "@/lib/utils";
+import { shoppingDay } from "@/lib/shopping";
+import { ACTIVE_STATUSES, todayStr } from "@/lib/utils";
 import { PurchaseForm, type Line } from "@/components/purchase-form";
 
-export default async function NewPurchase({ searchParams }: { searchParams: Promise<{ ngay?: string; dicho?: string; ncc?: string }> }) {
+export default async function NewPurchase({ searchParams }: { searchParams: Promise<{ ngay?: string; dicho?: string; ncc?: string; bg?: string }> }) {
   const sp = await searchParams;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.ngay ?? "") ? sp.ngay! : todayStr();
   const data = await purchaseFormData();
   let lines: Line[] = [];
   if (sp.dicho) {
-    // Lấy sẵn các thứ còn thiếu trong danh sách đi chợ của ngày đó
-    const [{ items }, bought, stock] = await Promise.all([shoppingList(toDay(date), ACTIVE_STATUSES), boughtOn(date), stockBefore(date)]);
-    lines = items
-      .map((i) => ({ ...i, missing: i.qty - (bought.get(i.id) ?? 0) - Math.max(0, stock.get(i.id)?.qty ?? 0) }))
-      .filter((i) => i.missing > 0.0001)
-      .map((i) => {
-        const qty = Math.round(i.missing * 100) / 100;
-        return { ingId: i.id, name: i.name, unit: i.unit, qty: String(qty).replace(".", ","), price: i.price || null, amount: i.price ? Math.round(qty * i.price) : null };
+    // Lấy sẵn các thứ còn thiếu trong danh sách đi chợ của ngày đó (gồm cả đồ thêm tay)
+    const { rows } = await shoppingDay(date, sp.bg ? [...ACTIVE_STATUSES, "BAO_GIA", "MOI"] : ACTIVE_STATUSES);
+    lines = rows
+      .filter((r) => r.missing > 0.0001)
+      .map((r) => {
+        const qty = Math.round(r.missing * 100) / 100;
+        // r.id rỗng = đồ mới chưa có trong danh mục: lưu phiếu sẽ tự thêm nguyên liệu
+        return { ingId: r.id ?? "", name: r.name, unit: r.unit, qty: String(qty).replace(".", ","), price: r.price || null, amount: r.price ? Math.round(qty * r.price) : null };
       });
   }
   return (
@@ -28,4 +26,3 @@ export default async function NewPurchase({ searchParams }: { searchParams: Prom
     </div>
   );
 }
-
