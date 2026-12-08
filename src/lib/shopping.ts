@@ -42,9 +42,15 @@ export type ShopRow = {
   extra: number; // thêm tay
   stock: number | null;
   bought: number;
-  missing: number;
+  missing: number; // còn thiếu tự tính
+  buy: number; // số sẽ mua: chỉnh tay hoặc = còn thiếu
   price: number;
-  total: number;
+  autoPrice: number; // đơn giá tự tính (trước khi chỉnh)
+  total: number; // tiền theo định mức (cần × đơn giá)
+  buyTotal: number; // tiền cần mang đi chợ (mua × đơn giá), dòng bỏ qua = 0
+  adjusted: boolean; // đã chỉnh số lượng/giá tay
+  skip: boolean;
+  note: string;
 };
 
 /**
@@ -54,17 +60,19 @@ export type ShopRow = {
  */
 export async function shoppingDay(date: string, statuses: string[]) {
   const day = toDay(date);
-  const [{ orders, items }, bought, stock, extras, prices] = await Promise.all([
+  const [{ orders, items }, bought, stock, extras, prices, adjusts] = await Promise.all([
     shoppingList(day, statuses),
     boughtOn(date),
     stockBefore(date),
     prisma.shoppingExtra.findMany({ where: { date: day }, include: { ingredient: true }, orderBy: { createdAt: "asc" } }),
     latestPrices(day), // giá tính đến ngày đi chợ (ngày đã có phiếu nhập thì là giá nhập)
+    prisma.shoppingAdjust.findMany({ where: { date: day } }),
   ]);
+  const adj = new Map(adjusts.map((a) => [a.key, a]));
 
   const rows = new Map<string, ShopRow>();
   const row = (key: string, id: string | null, name: string, unit: string, price: number) =>
-    rows.get(key) ?? rows.set(key, { key, id, name, unit, need: 0, extra: 0, stock: null, bought: 0, missing: 0, price, total: 0 }).get(key)!;
+    rows.get(key) ?? rows.set(key, { key, id, name, unit, need: 0, extra: 0, stock: null, bought: 0, missing: 0, buy: 0, price, autoPrice: 0, total: 0, buyTotal: 0, adjusted: false, skip: false, note: "" }).get(key)!;
 
   for (const i of items) row(i.id, i.id, i.name, i.unit, i.price).need += i.qty;
   for (const e of extras) {
@@ -81,7 +89,16 @@ export async function shoppingDay(date: string, statuses: string[]) {
       r.stock = stock.has(r.id) ? Math.round((stock.get(r.id)!.qty - (bought.early.get(r.id) ?? 0)) * 100) / 100 : null;
     }
     r.missing = r.need + r.extra - r.bought - Math.max(0, r.stock ?? 0);
+    // Chỉnh tay trước khi đi chợ: số mua, đơn giá, bỏ dòng, ghi chú
+    const a = adj.get(r.key);
+    r.autoPrice = r.price;
+    if (a?.price != null) r.price = a.price;
+    r.buy = a?.qty ?? Math.max(0, Math.round(r.missing * 100) / 100);
+    r.adjusted = a?.qty != null || a?.price != null;
+    r.skip = a?.skip ?? false;
+    r.note = a?.note ?? "";
     r.total = (r.need + r.extra) * r.price;
+    r.buyTotal = r.skip ? 0 : Math.round(r.buy * r.price);
   }
   const list = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
   return {
@@ -90,6 +107,7 @@ export async function shoppingDay(date: string, statuses: string[]) {
     extras,
     prices,
     total: list.reduce((s, r) => s + r.total, 0),
-    missingCount: list.filter((r) => r.missing > 0.0001).length,
+    buyTotal: list.reduce((s, r) => s + r.buyTotal, 0),
+    missingCount: list.filter((r) => !r.skip && r.buy > 0.0001).length,
   };
 }

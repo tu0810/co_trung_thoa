@@ -330,3 +330,18 @@ model ShoppingExtra {
   @@index([date])
   @@index([ingredientId])
 }
+
+// Chỉnh tay danh sách đi chợ theo ngày, trước khi tạo phiếu nhập. key = id nguyên liệu, hoặc "x:tên|đơn vị" cho đồ mua tự do.
+// qty/price để trống = dùng số tự tính. skip = không mua dòng này.
+model ShoppingAdjust {
+  id        String   @id @default(cuid())
+  date      DateTime // 00:00 UTC ngày đi chợ
+  key       String
+  qty       Float?
+  price     Int?
+  skip      Boolean  @default(false)
+  note      String?
+  updatedAt DateTime @updatedAt
+
+  @@unique([date, key])
+}

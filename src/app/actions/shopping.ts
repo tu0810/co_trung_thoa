@@ -119,3 +119,30 @@ export async function deleteExtra(fd: FormData): Promise<Result> {
   revalidatePath("/admin", "layout");
   return {};
 }
+
+/** Chỉnh 1 dòng đi chợ trước khi mua: số mua, đơn giá, bỏ không mua, ghi chú. Ô để trống = dùng số tự tính. */
+export async function saveAdjust(fd: FormData): Promise<Result> {
+  if (!(await staffRole())) return NO_RIGHT;
+  const date = String(fd.get("date") ?? "");
+  const key = String(fd.get("key") ?? "");
+  const name = String(fd.get("name") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !key) return { error: "Dữ liệu không hợp lệ, tải lại trang." };
+  const qtyRaw = String(fd.get("qty") ?? "").trim();
+  const priceRaw = String(fd.get("price") ?? "").trim();
+  const qty = qtyRaw ? toNum(qtyRaw) : null;
+  if (qtyRaw && !(Number(qtyRaw.replace(",", ".")) >= 0)) return { error: "Số lượng mua không hợp lệ." };
+  const price = priceRaw ? toMoney(priceRaw) : null;
+  const skip = fd.get("skip") === "1";
+  const note = String(fd.get("note") ?? "").trim() || null;
+  const where = { date_key: { date: toDay(date), key } };
+  if (qty == null && price == null && !skip && !note) {
+    await prisma.shoppingAdjust.deleteMany({ where: { date: toDay(date), key } });
+  } else {
+    const data = { qty, price, skip, note };
+    await prisma.shoppingAdjust.upsert({ where, create: { date: toDay(date), key, ...data }, update: data });
+  }
+  const parts = [qty != null && `mua ${String(qty).replace(".", ",")}`, price != null && `giá ${price.toLocaleString("vi-VN")} đ`, skip && "không mua", note && `ghi chú: ${note}`].filter(Boolean);
+  await audit(`Chỉnh đi chợ ngày ${date.split("-").reverse().join("/")}`, `${name}: ${parts.join(", ") || "về số tự tính"}`, `/admin/di-cho?ngay=${date}`);
+  revalidatePath("/admin", "layout");
+  return {};
+}

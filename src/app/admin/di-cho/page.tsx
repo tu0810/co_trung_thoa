@@ -4,22 +4,22 @@ import { shoppingDay } from "@/lib/shopping";
 import { forDateWhere } from "@/lib/purchases";
 import { orderChoices } from "@/lib/purchase-form-data";
 import { getSession } from "@/lib/auth";
-import { addDays, dayStr, fmtDate, num, toDay, todayStr, vnd } from "@/lib/utils";
+import { addDays, dayStr, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Table, Td, Th } from "@/components/ui/table";
 import { PrintButton } from "@/components/print-button";
 import { StatusBadge } from "@/components/status-badge";
 import { GetForm } from "@/components/get-form";
 import { ShoppingQuickAdd } from "@/components/shopping-quick-add";
 import { PurchaseDayList } from "@/components/shopping-edit";
 import { FreshMark } from "@/components/fresh-guard";
+import { ShoppingTable } from "@/components/shopping-table";
 
 export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ ngay?: string; bg?: string }> }) {
   const { ngay = todayStr(), bg = "" } = await searchParams;
   const statuses = bg ? ["DA_COC", "HOAN_THANH", "BAO_GIA", "MOI"] : ["DA_COC", "HOAN_THANH"];
-  const [{ orders, rows, extras, prices, total, missingCount }, ings, purchases, session] = await Promise.all([
+  const [{ orders, rows, extras, prices, total, buyTotal, missingCount }, ings, purchases, session] = await Promise.all([
     shoppingDay(ngay, statuses),
     prisma.ingredient.findMany({ select: { id: true, name: true, unit: true }, orderBy: { name: "asc" } }),
     // Phiếu nhập "mua cho cỗ ngày" này (kể cả mua từ hôm trước) để sửa/xóa ngay tại đây
@@ -49,7 +49,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         <PrintButton />
         <Link href={`/admin/phieu-bep?ngay=${ngay}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Phiếu bếp, giao</Link>
         {missingCount > 0 ? (
-          <Link href={`/admin/nhap/moi?ngay=${ngay}&dicho=1${bg ? "&bg=1" : ""}`} className={buttonVariants({ size: "sm" })}>Mua xong: tạo phiếu nhập {missingCount} món còn thiếu</Link>
+          <Link href={`/admin/nhap/moi?ngay=${ngay}&dicho=1${bg ? "&bg=1" : ""}`} className={buttonVariants({ size: "sm" })}>Mua xong: tạo phiếu nhập {missingCount} món</Link>
         ) : (
           <Link href={`/admin/nhap/moi?ngay=${ngay}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Tạo phiếu nhập</Link>
         )}
@@ -103,35 +103,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         <p className="text-slate-500">Không có đơn nào trong ngày này. Vẫn có thể thêm đồ cần mua ở ô trên.</p>
       ) : (
         <>
-          <Table>
-            <thead>
-              <tr><Th>#</Th><Th>Nguyên liệu</Th><Th className="text-right">Cần</Th><Th className="text-right print:hidden">Tồn kho</Th><Th className="text-right print:hidden">Đã nhập</Th><Th className="text-right">Còn thiếu</Th><Th>Đơn vị</Th><Th className="text-right">Đơn giá</Th><Th className="text-right">Thành tiền</Th><Th className="print:table-cell hidden">✓</Th></tr>
-            </thead>
-            <tbody>
-              {rows.map((r, idx) => (
-                <tr key={r.key} className={r.missing > 0.0001 ? "" : "text-slate-400"}>
-                  <Td>{idx + 1}</Td>
-                  <Td className="font-medium">
-                    {r.name}
-                    {r.extra > 0 && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs font-normal text-amber-800">{r.need > 0 ? `+${num(r.extra)} thêm` : "thêm"}</span>}
-                  </Td>
-                  <Td className="text-right">{num(r.need + r.extra)}</Td>
-                  <Td className="text-right text-slate-600 print:hidden">{r.stock != null ? num(r.stock) : ""}</Td>
-                  <Td className="text-right text-leaf-700 print:hidden">{r.bought ? num(r.bought) : ""}</Td>
-                  <Td className="text-right font-semibold">{r.missing > 0.0001 ? num(r.missing) : "✓"}</Td>
-                  <Td>{r.unit}</Td>
-                  <Td className="text-right">{r.price ? vnd(r.price) : <span className="text-brand-600">chưa có giá</span>}</Td>
-                  <Td className="text-right">{vnd(r.total)}</Td>
-                  <Td className="print:table-cell hidden">☐</Td>
-                </tr>
-              ))}
-              <tr>
-                <Td colSpan={8} className="text-right font-semibold print:hidden">Tổng tiền hàng ước tính</Td><Td colSpan={6} className="hidden text-right font-semibold print:table-cell">Tổng tiền hàng ước tính</Td>
-                <Td className="text-right text-lg font-bold text-amber-700">{vnd(total)}</Td>
-              </tr>
-            </tbody>
-          </Table>
-          <p className="text-xs text-slate-500">Cần = Σ (định mức món cho 1 mâm × số mâm) các đơn trong ngày, đã cộng hao hụt sơ chế, cộng đồ thêm tay (nhãn &quot;thêm&quot;). Tồn kho chỉ tính đồ có bật theo dõi tồn. Đã nhập = số lượng trên các phiếu nhập &quot;mua cho cỗ ngày&quot; này, kể cả mua từ hôm trước; dòng đã đủ hiện ✓ và mờ đi. Đơn giá lấy theo giá gần nhất tính đến ngày này (ngày đã nhập hàng thì là giá nhập), đồ chưa có giá lấy giá ước tính gõ tay. Đồ thêm tay trùng tên nhưng khác đơn vị với nguyên liệu thì không cộng chung.</p>
+          <ShoppingTable date={ngay} rows={rows} total={total} buyTotal={buyTotal} />
+          <p className="text-xs text-slate-500">Cần = Σ (định mức món cho 1 mâm × số mâm) các đơn trong ngày, đã cộng hao hụt sơ chế, cộng đồ thêm tay (nhãn &quot;thêm&quot;). Tồn kho chỉ tính đồ có bật theo dõi tồn. Đã nhập = số lượng trên các phiếu nhập &quot;mua cho cỗ ngày&quot; này, kể cả mua từ hôm trước; dòng đã đủ hiện ✓ và mờ đi. Bấm bút ở cuối dòng để chỉnh số mua, đơn giá, ghi chú hoặc chọn không mua (lưu theo ngày, nhãn &quot;đã chỉnh&quot;); nút ↺ trả về số tự tính. Phiếu nhập tạo từ đi chợ lấy đúng số đã chỉnh, bỏ các dòng không mua. Đơn giá lấy theo giá gần nhất tính đến ngày này (ngày đã nhập hàng thì là giá nhập), đồ chưa có giá lấy giá ước tính gõ tay. Đồ thêm tay trùng tên nhưng khác đơn vị với nguyên liệu thì không cộng chung.</p>
         </>
       )}
     </div>
