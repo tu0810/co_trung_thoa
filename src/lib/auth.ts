@@ -67,3 +67,9 @@ function failed(email: string) {
   if (f.n >= 5) { f.until = Date.now() + 15 * 60 * 1000; f.n = 0; }
   fails.set(email, f);
 }
+
+/** Vai trò người đang thao tác nếu là chủ/nhân viên, ngược lại null. Dùng cho action trả lỗi thay vì ném lỗi. */
+export async function staffRole() {
+  const r = (await getSession())?.user.role;
+  return r === "ADMIN" || r === "STAFF" ? r : null;
+}
