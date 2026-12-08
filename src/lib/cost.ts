@@ -6,6 +6,7 @@ export async function latestPrices(at?: Date): Promise<Map<string, number>> {
   const rows = await prisma.ingredientPrice.findMany({
     where: at ? { date: { lte: at } } : undefined,
     orderBy: { date: "asc" },
+    select: { ingredientId: true, price: true },
   });
   const map = new Map<string, number>();
   for (const r of rows) map.set(r.ingredientId, r.price); // asc -> bản ghi sau ghi đè = mới nhất

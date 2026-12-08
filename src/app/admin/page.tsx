@@ -13,9 +13,17 @@ import { Card } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
-import { RevenueChart } from "@/components/revenue-chart";
+import { RevenueChart } from "@/components/revenue-chart-lazy";
+import { GetForm } from "@/components/get-form";
 
 type By = "ngay" | "tuan" | "thang";
+
+// bcrypt chậm (~100ms) nên nhớ kết quả theo hash; đổi mật khẩu thì hash đổi và được kiểm lại
+const sampleCheck = new Map<string, boolean>();
+async function isSamplePassword(hash: string) {
+  if (!sampleCheck.has(hash)) sampleCheck.set(hash, await bcrypt.compare("admin123", hash));
+  return sampleCheck.get(hash)!;
+}
 
 function bucket(d: Date, by: By) {
   if (by === "thang") return dayStr(d).slice(0, 7);
@@ -31,21 +39,37 @@ const bucketLabel = (k: string, by: By) =>
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tu?: string; den?: string; theo?: By }> }) {
   const sp = await searchParams;
   // Cảnh báo khi còn dùng mật khẩu mẫu hoặc khóa bí mật mẫu
-  const me = await prisma.user.findUnique({ where: { id: (await getSession())?.user.id ?? "" } });
+  const me = await prisma.user.findUnique({ where: { id: (await getSession())?.user.id ?? "" }, select: { passwordHash: true } });
   const warnings = [
-    me && (await bcrypt.compare("admin123", me.passwordHash)) && "Bạn đang dùng mật khẩu mẫu admin123.",
+    me && (await isSamplePassword(me.passwordHash)) && "Bạn đang dùng mật khẩu mẫu admin123.",
     (!process.env.NEXTAUTH_SECRET || process.env.NEXTAUTH_SECRET === "doi-chuoi-bi-mat-nay-khi-deploy") && "NEXTAUTH_SECRET trong file .env vẫn là chuỗi mẫu. Đổi thành một chuỗi ngẫu nhiên dài trước khi đưa web lên mạng.",
   ].filter(Boolean) as string[];
   const tu = sp.tu || addDays(todayStr(), -90);
   const den = sp.den || addDays(todayStr(), 30);
   const by: By = sp.theo ?? "tuan";
 
-  const orders = await prisma.order.findMany({
-    where: { status: { in: MONEY_STATUSES }, eventDate: { gte: toDay(tu), lte: toDay(den) } },
-    include: { dishes: true, expenses: true, shifts: true },
-    orderBy: { eventDate: "asc" },
-  });
-  const calc = await costCalculator();
+  const range = { gte: toDay(tu), lte: toDay(den) };
+  const today = toDay(todayStr());
+  const soon = toDay(addDays(todayStr(), 30));
+  // Chạy mọi truy vấn cùng lúc thay vì lần lượt
+  const [orders, calc, generals, looseShifts, spent, supplierDebt, fresh, upcoming, active, load] = await Promise.all([
+    prisma.order.findMany({
+      where: { status: { in: MONEY_STATUSES }, eventDate: range },
+      include: { dishes: { select: { dishId: true } }, expenses: { select: { amount: true } }, shifts: { select: { amount: true } } },
+      orderBy: { eventDate: "asc" },
+    }),
+    costCalculator(),
+    // Chi phí chung + công thợ không gắn cỗ nào: trừ vào lãi theo ngày phát sinh
+    prisma.expense.findMany({ where: { date: range }, select: { date: true, amount: true } }),
+    prisma.workShift.findMany({ where: { date: range, orderId: null }, select: { date: true, amount: true } }),
+    // Tiền chợ thực chi: tổng phiếu nhập trong khoảng ngày (chỉ có từ khi bắt đầu nhập phiếu)
+    prisma.purchase.aggregate({ where: { date: range }, _sum: { total: true } }).then((r) => r._sum.total ?? 0),
+    supplierBalances(null, null).then((l) => l.reduce((s, x) => s + Math.max(0, x.closing), 0)),
+    prisma.order.findMany({ where: { status: "MOI" }, orderBy: { createdAt: "asc" } }),
+    prisma.order.findMany({ where: { status: { in: ["BAO_GIA", "DA_COC"] }, eventDate: { gte: today, lte: soon } }, orderBy: { eventDate: "asc" }, take: 6 }),
+    prisma.order.findMany({ where: { status: { in: ACTIVE_STATUSES } }, orderBy: { eventDate: "asc" } }),
+    mamByDay(today, toDay(addDays(todayStr(), 365))),
+  ]);
 
   const rows = new Map<string, { label: string; revenue: number; cost: number; other: number; profit: number }>();
   let revenue = 0, cost = 0, other = 0, mam = 0;
@@ -58,12 +82,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     row.revenue += r; row.cost += c; row.other += e; row.profit += r - c - e;
     rows.set(k, row);
   }
-  // Chi phí chung + công thợ không gắn cỗ nào: trừ vào lãi theo ngày phát sinh
-  const range = { gte: toDay(tu), lte: toDay(den) };
-  const [generals, looseShifts] = await Promise.all([
-    prisma.expense.findMany({ where: { date: range }, select: { date: true, amount: true } }),
-    prisma.workShift.findMany({ where: { date: range, orderId: null }, select: { date: true, amount: true } }),
-  ]);
   let general = 0;
   for (const g of [...generals, ...looseShifts]) {
     general += g.amount;
@@ -73,20 +91,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     rows.set(k, row);
   }
   const profit = revenue - cost - other - general;
-  // Tiền chợ thực chi: tổng phiếu nhập trong khoảng ngày (chỉ có từ khi bắt đầu nhập phiếu)
-  const [spent, supplierDebt] = await Promise.all([
-    prisma.purchase.aggregate({ where: { date: range }, _sum: { total: true } }).then((r) => r._sum.total ?? 0),
-    supplierBalances(null, null).then((l) => l.reduce((s, x) => s + Math.max(0, x.closing), 0)),
-  ]);
-
-  const today = toDay(todayStr());
-  const soon = toDay(addDays(todayStr(), 30));
-  const [fresh, upcoming, active, load] = await Promise.all([
-    prisma.order.findMany({ where: { status: "MOI" }, orderBy: { createdAt: "asc" } }),
-    prisma.order.findMany({ where: { status: { in: ["BAO_GIA", "DA_COC"] }, eventDate: { gte: today, lte: soon } }, orderBy: { eventDate: "asc" }, take: 6 }),
-    prisma.order.findMany({ where: { status: { in: ACTIVE_STATUSES } }, orderBy: { eventDate: "asc" } }),
-    mamByDay(today, toDay(addDays(todayStr(), 365))),
-  ]);
   const debtors = active.filter((o) => debtOf(o) > 0);
   const debt = debtors.reduce((s, o) => s + debtOf(o), 0);
   const overloaded = [...load].filter(([, n]) => n > site.maxMamPerDay).sort();
@@ -171,7 +175,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
 
       <h2 className="pt-4 text-xl font-bold">Doanh thu và lãi</h2>
-      <form className="flex flex-wrap items-end gap-3">
+      <GetForm className="flex flex-wrap items-end gap-3">
         <div><Label>Từ ngày</Label><Input type="date" name="tu" defaultValue={tu} /></div>
         <div><Label>Đến ngày</Label><Input type="date" name="den" defaultValue={den} /></div>
         <div>
@@ -183,7 +187,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </Select>
         </div>
         <Button>Xem</Button>
-      </form>
+      </GetForm>
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
         {tiles.map(([label, v, color]) => (

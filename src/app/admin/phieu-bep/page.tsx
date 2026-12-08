@@ -4,6 +4,7 @@ import { ACTIVE_STATUSES, addDays, debtOf, fmtDate, toDay, todayStr, vnd } from 
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PrintButton } from "@/components/print-button";
+import { GetForm } from "@/components/get-form";
 
 /** Phiếu bếp (tổng món cả ngày) + phiếu giao cho từng đơn, in được: mỗi phiếu giao một trang */
 export default async function KitchenPage({ searchParams }: { searchParams: Promise<{ ngay?: string; don?: string }> }) {
@@ -34,7 +35,7 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
         {!single && (
           <>
             <Link href={`?ngay=${addDays(ngay, -1)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>← Hôm trước</Link>
-            <form className="flex gap-2"><Input type="date" name="ngay" defaultValue={ngay} className="w-40" /><Button size="sm" variant="outline">Xem</Button></form>
+            <GetForm className="flex gap-2"><Input type="date" name="ngay" defaultValue={ngay} className="w-40" /><Button size="sm" variant="outline">Xem</Button></GetForm>
             <Link href={`?ngay=${addDays(ngay, 1)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Hôm sau →</Link>
           </>
         )}

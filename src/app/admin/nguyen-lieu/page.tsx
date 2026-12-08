@@ -6,6 +6,7 @@ import { saveIngredient, deleteIngredient } from "@/app/actions/admin";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
+import { GetForm } from "@/components/get-form";
 
 export default async function IngredientsPage({ searchParams }: { searchParams: Promise<{ loi?: string; q?: string }> }) {
   const { loi, q = "" } = await searchParams;
@@ -23,11 +24,11 @@ export default async function IngredientsPage({ searchParams }: { searchParams: 
         <Input name="unit" placeholder="Đơn vị (kg, con, bó...)" required className="max-w-48" />
         <Button>Thêm</Button>
       </form>
-      <form className="flex flex-wrap items-center gap-2">
+      <GetForm className="flex flex-wrap items-center gap-2">
         <Input name="q" defaultValue={q} placeholder="Tìm nguyên liệu" className="max-w-xs" />
         <Button variant="outline">Tìm</Button>
         <span className="text-sm text-slate-600">{list.length} nguyên liệu{noPrice > 0 && <>, <Link href="/admin/gia" className="text-brand-700 underline">{noPrice} chưa có giá</Link> (tiền hàng sẽ tính thiếu)</>}</span>
-      </form>
+      </GetForm>
       <p className="max-w-3xl text-sm text-slate-600">
         <b>Hao hụt</b>: phần bỏ đi khi sơ chế (xương, vỏ, nhặt rau). Ví dụ gà hao 20% thì định mức 1 kg thịt sẽ phải mua 1,25 kg, tiền hàng cũng tính theo đó. Đơn đã chốt giá không đổi.
         <b> Theo dõi tồn</b>: bật cho đồ khô, gia vị để lâu (gạo, mắm, măng khô). Đi chợ sẽ trừ phần còn trong kho. Xem và kiểm kê ở trang <a href="/admin/ton-kho" className="underline">Tồn kho</a>.

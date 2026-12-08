@@ -11,8 +11,10 @@ export const metadata = { title: "Quản trị" };
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const s = await getSession();
   const role = s?.user.role ?? "STAFF";
-  const newOrders = role === "ADMIN" ? await prisma.order.count({ where: { status: "MOI" } }) : 0;
-  if (role === "ADMIN") await autoBackup();
+  const [newOrders] = await Promise.all([
+    role === "ADMIN" ? prisma.order.count({ where: { status: "MOI" } }) : 0,
+    role === "ADMIN" ? autoBackup() : null,
+  ]);
   return (
     <div className="min-h-screen md:flex">
       <AdminNav name={site.name} newOrders={newOrders} role={role} />

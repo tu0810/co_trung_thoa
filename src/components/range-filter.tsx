@@ -2,6 +2,7 @@ import Link from "next/link";
 import { datePresets, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { GetForm } from "@/components/get-form";
 
 /** Chọn khoảng ngày: nút nhanh + từ ngày/đến ngày tùy ý. `extra` là các tham số giữ lại trên link. */
 export function RangeFilter({ tu, den, extra = {}, children }: { tu: string; den: string; extra?: Record<string, string>; children?: React.ReactNode }) {
@@ -14,13 +15,13 @@ export function RangeFilter({ tu, den, extra = {}, children }: { tu: string; den
         ))}
         <Link href={q("", "")} className={cn("rounded-full border px-3 py-1.5 text-sm", !tu && !den && "border-leaf-700 bg-leaf-700 text-white")}>Tất cả</Link>
       </div>
-      <form className="flex flex-wrap items-end gap-2">
+      <GetForm className="flex flex-wrap items-end gap-2">
         {Object.entries(extra).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <div><Label htmlFor="tu">Từ ngày</Label><Input id="tu" type="date" name="tu" defaultValue={tu} /></div>
         <div><Label htmlFor="den">Đến ngày</Label><Input id="den" type="date" name="den" defaultValue={den} /></div>
         {children}
         <Button variant="outline">Xem</Button>
-      </form>
+      </GetForm>
     </div>
   );
 }

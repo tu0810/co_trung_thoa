@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
+import { PendingButton } from "./pending-button";
 
 const variants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer",
@@ -26,5 +27,5 @@ export const buttonVariants = (o?: Parameters<typeof variants>[0]) => cn(variant
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof variants>;
 
 export function Button({ className, variant, size, ...props }: ButtonProps) {
-  return <button className={buttonVariants({ variant, size, className })} {...props} />;
+  return <PendingButton className={buttonVariants({ variant, size, className })} {...props} />;
 }

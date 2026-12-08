@@ -1,5 +1,6 @@
 import type { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth";
+import { cache } from "react";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
@@ -37,7 +38,8 @@ export const authOptions: NextAuthOptions = {
   },
 };
 
-export const getSession = () => getServerSession(authOptions);
+/** Gọi nhiều lần trong 1 request (layout + trang) chỉ giải mã phiên 1 lần */
+export const getSession = cache(() => getServerSession(authOptions));
 
 /** Gọi đầu mỗi server action của chủ */
 export async function requireAdmin() {

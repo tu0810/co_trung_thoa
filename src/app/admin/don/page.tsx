@@ -5,6 +5,7 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
 import { StatusBadge } from "@/components/status-badge";
+import { GetForm } from "@/components/get-form";
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tt?: string; tu?: string; den?: string; q?: string; no?: string }> }) {
   const { tt = "", tu = "", den = "", q = "", no = "" } = await searchParams;
@@ -30,7 +31,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <h1 className="text-2xl font-bold">Đơn hàng</h1>
         <Link href="/admin/don/moi" className={buttonVariants()}>Tạo đơn</Link>
       </div>
-      <form className="flex flex-wrap items-end gap-2">
+      <GetForm className="flex flex-wrap items-end gap-2">
         <div><Label>Tìm</Label><Input name="q" defaultValue={q} placeholder="Tên / SĐT" /></div>
         <div>
           <Label>Trạng thái</Label>
@@ -44,7 +45,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <label className="flex h-9 items-center gap-1 text-sm"><input type="checkbox" name="no" value="1" defaultChecked={!!no} /> Chỉ đơn còn nợ</label>
         <Button>Lọc</Button>
         <a href={`/admin/bao-cao/xuat?loai=don&tu=${tu}&den=${den}`} className={buttonVariants({ variant: "outline" })}>Xuất Excel</a>
-      </form>
+      </GetForm>
       <p className="text-sm text-slate-600">{rows.length} đơn · {sumMam} mâm · tổng tiền (không tính đơn hủy) <b>{vnd(sumTotal)}</b> · tổng công nợ: <b className="text-brand-700">{vnd(sumDebt)}</b></p>
       <ul className="space-y-3 md:hidden">
         {rows.map((o) => (

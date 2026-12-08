@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
 import { PrintButton } from "@/components/print-button";
 import { StatusBadge } from "@/components/status-badge";
+import { GetForm } from "@/components/get-form";
 
 export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ ngay?: string; bg?: string }> }) {
   const { ngay = todayStr(), bg = "" } = await searchParams;
@@ -25,11 +26,11 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       <h1 className="text-2xl font-bold">Danh sách đi chợ · {fmtDate(toDay(ngay))}</h1>
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         <Link href={q(addDays(ngay, -1))} className={buttonVariants({ variant: "outline", size: "sm" })}>← Hôm trước</Link>
-        <form className="flex items-center gap-2">
+        <GetForm className="flex items-center gap-2">
           <Input type="date" name="ngay" defaultValue={ngay} className="w-44" />
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="bg" value="1" defaultChecked={!!bg} /> Gồm cả đơn báo giá</label>
           <Button size="sm" variant="outline">Xem</Button>
-        </form>
+        </GetForm>
         <Link href={q(addDays(ngay, 1))} className={buttonVariants({ variant: "outline", size: "sm" })}>Hôm sau →</Link>
         <PrintButton />
         <Link href={`/admin/phieu-bep?ngay=${ngay}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Phiếu bếp, giao</Link>

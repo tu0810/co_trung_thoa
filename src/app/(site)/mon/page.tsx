@@ -4,6 +4,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DishImage } from "@/components/ui/dish-image";
 import { vnd } from "@/lib/utils";
+import { GetForm } from "@/components/get-form";
 
 export const metadata = { title: "Thực đơn món cỗ", description: "Danh sách món cỗ và giá tham khảo một mâm." };
 
@@ -18,14 +19,14 @@ export default async function DishesPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-6xl px-4 pt-10 space-y-6">
       <h1 className="font-display text-4xl font-bold">Danh sách món</h1>
-      <form className="flex flex-wrap gap-2">
+      <GetForm className="flex flex-wrap gap-2">
         <Input name="q" defaultValue={q} placeholder="Tìm món..." className="max-w-xs" />
         <Select name="nhom" defaultValue={nhom} className="max-w-48">
           <option value="">Tất cả nhóm</option>
           {categories.map((c) => <option key={c}>{c}</option>)}
         </Select>
         <Button>Lọc</Button>
-      </form>
+      </GetForm>
       {dishes.length === 0 && <p className="text-slate-500">Không tìm thấy món nào.</p>}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         {dishes.map((d) => (
