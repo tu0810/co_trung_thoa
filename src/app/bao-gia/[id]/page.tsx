@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { site } from "@/config/site";
 import { getSession } from "@/lib/auth";
-import { fmtDate, vnd } from "@/lib/utils";
+import { fmtDate, orderTotal, vnd } from "@/lib/utils";
 import { qrSvg, vietQrPayload } from "@/lib/vietqr";
 import { QuoteActions } from "@/components/quote-actions";
 
@@ -13,12 +13,12 @@ export const metadata: Metadata = { title: "Phiếu báo giá", robots: { index:
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [o, session] = await Promise.all([
-    prisma.order.findUnique({ where: { id }, include: { dishes: { include: { dish: true } } } }),
+    prisma.order.findUnique({ where: { id }, include: { dishes: { include: { dish: true } }, charges: { orderBy: { createdAt: "asc" } } } }),
     getSession(),
   ]);
   if (!o || o.status === "HUY") notFound();
   const admin = session?.user.role === "ADMIN";
-  const total = o.pricePerMam * o.mamCount;
+  const total = orderTotal(o);
   const paid = o.deposit + o.paid;
   const deposit = Math.ceil((total * site.depositPercent) / 100 / 100000) * 100000;
   const { bin, account, owner, bankName } = site.bank;
@@ -45,7 +45,15 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         <h2 className="mb-2 mt-5 font-semibold">Mỗi mâm có {o.dishes.length} món</h2>
         <ol className="list-inside list-decimal gap-x-6 text-sm leading-7 sm:columns-2">{o.dishes.map((d) => <li key={d.id}>{d.dish.name}</li>)}</ol>
         <dl className="mt-5 border-t pt-2">
-          <div className={row}><dt>{o.mamCount} mâm × {vnd(o.pricePerMam)}</dt><dd className="text-xl font-bold text-brand-700">{vnd(total)}</dd></div>
+          {o.charges.length > 0 && (
+            <>
+              <div className={row}><dt>{o.mamCount} mâm × {vnd(o.pricePerMam)}</dt><dd>{vnd(o.mamCount * o.pricePerMam)}</dd></div>
+              {o.charges.map((c) => (
+                <div key={c.id} className={row}><dt>{c.amount < 0 ? "Giảm giá: " : ""}{c.name}</dt><dd>{c.amount < 0 ? "−" : "+"}{vnd(Math.abs(c.amount))}</dd></div>
+              ))}
+            </>
+          )}
+          <div className={row}><dt>{o.charges.length ? "Tổng cộng" : `${o.mamCount} mâm × ${vnd(o.pricePerMam)}`}</dt><dd className="text-xl font-bold text-brand-700">{vnd(total)}</dd></div>
           {paid > 0 ? (
             <>
               <div className={row}><dt>Đã nhận</dt><dd>{vnd(paid)}</dd></div>

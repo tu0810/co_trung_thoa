@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
-import { updateOrder, updateOrderDishes, relockOrderCost, addExpense, updateOrderExpense, deleteExpense, deleteOrder } from "@/app/actions/admin";
+import { updateOrder, updateOrderDishes, relockOrderCost, addExpense, updateOrderExpense, deleteExpense, deleteOrder, addOrderCharge, updateOrderCharge, deleteOrderCharge } from "@/app/actions/admin";
 import { mamByDay } from "@/lib/orders";
 import { site } from "@/config/site";
 import { ConfirmButton } from "@/components/confirm-button";
-import { ACTIVE_STATUSES, PAY_KIND, PAY_METHOD, STATUS, dayStr, fmtDate, todayStr, vnd } from "@/lib/utils";
+import { ACTIVE_STATUSES, PAY_KIND, PAY_METHOD, STATUS, dayStr, fmtDate, orderTotal, todayStr, vnd } from "@/lib/utils";
 import { orderMoney } from "@/lib/finance";
 import { profitReport } from "@/lib/profit";
 import { addCustomerPayment, deleteCustomerPayment } from "@/app/actions/payments";
@@ -23,7 +23,7 @@ import { StatusBadge } from "@/components/status-badge";
 export default async function OrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ loi?: string }> }) {
   const { id } = await params;
   const { loi } = await searchParams;
-  const o = await prisma.order.findUnique({ where: { id }, include: { dishes: true, expenses: true, template: true, payments: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] }, shifts: { include: { worker: true } } } });
+  const o = await prisma.order.findUnique({ where: { id }, include: { dishes: true, expenses: true, charges: { orderBy: { createdAt: "asc" } }, template: true, payments: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] }, shifts: { include: { worker: true } } } });
   if (!o) notFound();
   const [dishes, calc, workers, report] = await Promise.all([
     prisma.dish.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
@@ -36,7 +36,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
 
   const estCost = Math.round(calc.perMam(o.dishes.map((d) => d.dishId)) * o.mamCount);
   const { revenue, cost, other } = orderMoney(o, calc.perMam);
-  const total = o.pricePerMam * o.mamCount;
+  const total = orderTotal(o);
   const received = o.deposit + o.paid;
   // Đơn chưa chốt (mới, báo giá): lãi dự kiến theo định mức để cân nhắc giá
   const draftProfit = total - estCost - other;
@@ -88,7 +88,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
       <Card className="space-y-3 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="font-semibold">Thu tiền khách</div>
-          <div className="text-sm">Tổng đơn {vnd(total)} · đã thu <b>{vnd(received)}</b>{o.status !== "HUY" && debt > 0 && <> · còn <b className="text-brand-700">{vnd(debt)}</b></>}</div>
+          <div className="text-sm">Tổng đơn {vnd(total)}{o.chargeTotal !== 0 && <span className="text-slate-500"> ({o.mamCount} mâm × {vnd(o.pricePerMam)} {o.chargeTotal > 0 ? "+" : "−"} {vnd(Math.abs(o.chargeTotal))})</span>} · đã thu <b>{vnd(received)}</b>{o.status !== "HUY" && debt > 0 && <> · còn <b className="text-brand-700">{vnd(debt)}</b></>}</div>
         </div>
         {o.payments.length > 0 && (
           <Table>
@@ -161,6 +161,34 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
           />
           <Button variant="outline">Lưu món</Button>
         </form>
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="font-semibold">Phụ thu / giảm giá <span className="text-sm font-normal text-slate-500">(tính vào tiền khách trả)</span></div>
+          <div className="text-sm">{o.mamCount} mâm × {vnd(o.pricePerMam)} = {vnd(o.mamCount * o.pricePerMam)}{o.charges.length > 0 && <> · tổng đơn <b>{vnd(total)}</b></>}</div>
+        </div>
+        {o.charges.map((c) => (
+          <div key={c.id} className="flex flex-wrap items-center gap-2">
+            <form action={updateOrderCharge} className="flex flex-1 flex-wrap items-center gap-2">
+              <input type="hidden" name="id" value={c.id} />
+              <Select name="kind" defaultValue={c.amount < 0 ? "GIAM" : "THU"} aria-label="Loại" className="w-32"><option value="THU">Phụ thu</option><option value="GIAM">Giảm giá</option></Select>
+              <Input name="name" defaultValue={c.name} required aria-label="Nội dung" className="max-w-sm flex-1" />
+              <MoneyInput name="amount" defaultValue={Math.abs(c.amount)} required aria-label="Số tiền" className="w-40" />
+              <Button size="sm" variant="outline">Lưu</Button>
+            </form>
+            <form action={deleteOrderCharge}><input type="hidden" name="id" value={c.id} /><ConfirmButton message="Xóa dòng này?" size="sm" variant="ghost" className="text-brand-600">Xóa</ConfirmButton></form>
+          </div>
+        ))}
+        <form key={o.charges.length} action={addOrderCharge} className="flex flex-wrap gap-2 border-t pt-3">
+          <input type="hidden" name="orderId" value={o.id} />
+          <Select name="kind" aria-label="Loại" className="w-32"><option value="THU">Phụ thu</option><option value="GIAM">Giảm giá</option></Select>
+          <Input name="name" placeholder="Thuê bàn ghế, rạp, món thêm, giảm khách quen..." required className="max-w-sm flex-1" list="charge-names" />
+          <datalist id="charge-names"><option value="Thuê bàn ghế, bát đĩa" /><option value="Thuê rạp" /><option value="Món thêm" /><option value="Giảm giá khách quen" /></datalist>
+          <MoneyInput name="amount" placeholder="Số tiền" required className="w-40" />
+          <Button variant="outline">Thêm</Button>
+        </form>
+        <p className="text-xs text-slate-500">Khoản mình phải trả (thuê đồ, vận chuyển...) ghi ở &quot;Chi phí phát sinh&quot;. Phụ thu/giảm giá không đổi tiền hàng đã chốt.</p>
       </Card>
 
       <Card className="space-y-3 p-4">

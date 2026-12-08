@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { ContactButtons } from "@/components/contact";
 import { Card } from "@/components/ui/card";
-import { fmtDate, vnd } from "@/lib/utils";
+import { fmtDate, orderTotal, vnd } from "@/lib/utils";
 
 export default async function Success({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
@@ -13,7 +13,7 @@ export default async function Success({ searchParams }: { searchParams: Promise<
       <h1 className="text-2xl font-bold">Đã nhận yêu cầu đặt cỗ</h1>
       {o && (
         <p className="text-slate-600">
-          {o.mamCount} mâm · ngày {fmtDate(o.eventDate)} · tạm tính {vnd(o.mamCount * o.pricePerMam)}.
+          {o.mamCount} mâm · ngày {fmtDate(o.eventDate)} · tạm tính {vnd(orderTotal(o))}.
           <br />Chúng tôi sẽ gọi lại số <b>{o.phone}</b> để báo giá và nhận cọc.
         </p>
       )}

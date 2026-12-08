@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { ACTIVE_STATUSES, debtOf, fmtDate, vnd } from "@/lib/utils";
+import { ACTIVE_STATUSES, debtOf, fmtDate, orderTotal, vnd } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
@@ -18,7 +18,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     const key = o.phone.replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0");
     // Đơn mới nhất đứng trước nên tên khách lấy theo lần đặt gần nhất
     const c = map.get(key) ?? { name: o.customerName, phone: o.phone, orders: 0, cancelled: 0, mam: 0, total: 0, received: 0, debt: 0, last: o.eventDate };
-    if (ACTIVE_STATUSES.includes(o.status)) { c.orders++; c.mam += o.mamCount; c.total += o.pricePerMam * o.mamCount; }
+    if (ACTIVE_STATUSES.includes(o.status)) { c.orders++; c.mam += o.mamCount; c.total += orderTotal(o); }
     if (o.status === "HUY") c.cancelled++;
     c.received += o.deposit + o.paid;
     c.debt += debtOf(o);

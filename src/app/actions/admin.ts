@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { saveImage } from "@/lib/upload";
 import { lockOrderCost } from "@/lib/cost";
-import { ACTIVE_STATUSES, STATUS, timeOrNull, toDay, todayStr } from "@/lib/utils";
+import { ACTIVE_STATUSES, STATUS, timeOrNull, toDay, todayStr, vnd } from "@/lib/utils";
 import { audit } from "@/lib/audit";
 import { findIngredientByName, linkExtras } from "@/lib/shopping";
 
@@ -242,6 +242,50 @@ export async function deleteExpense(fd: FormData) {
   await requireAdmin();
   const e = await prisma.orderExpense.delete({ where: { id: str(fd, "id") } });
   revalidatePath(`/admin/don/${e.orderId}`);
+}
+
+// ---------- Phụ thu / giảm giá (tính vào tiền khách trả) ----------
+
+/** Lưu lại tổng phụ thu − giảm giá vào đơn */
+async function recalcCharges(orderId: string) {
+  const r = await prisma.orderCharge.aggregate({ where: { orderId }, _sum: { amount: true } });
+  return prisma.order.update({ where: { id: orderId }, data: { chargeTotal: r._sum.amount ?? 0 } });
+}
+// kind GIAM = giảm giá: lưu số âm
+const signed = (fd: FormData) => (str(fd, "kind") === "GIAM" ? -1 : 1) * int(fd, "amount");
+const chargeLabel = (amount: number) => (amount < 0 ? `giảm ${vnd(-amount)}` : `phụ thu ${vnd(amount)}`);
+
+export async function addOrderCharge(fd: FormData) {
+  await requireAdmin();
+  const orderId = str(fd, "orderId");
+  const name = str(fd, "name");
+  const amount = signed(fd);
+  if (!name || !amount) return;
+  await prisma.orderCharge.create({ data: { orderId, name, amount } });
+  const o = await recalcCharges(orderId);
+  await audit(`Thêm ${chargeLabel(amount)}: ${name}`, o.customerName, `/admin/don/${orderId}`);
+  revalidatePath("/admin", "layout");
+}
+
+export async function updateOrderCharge(fd: FormData) {
+  await requireAdmin();
+  const name = str(fd, "name");
+  const amount = signed(fd);
+  if (!name || !amount) return;
+  const before = await prisma.orderCharge.findUniqueOrThrow({ where: { id: str(fd, "id") } });
+  if (before.name === name && before.amount === amount) return;
+  await prisma.orderCharge.update({ where: { id: before.id }, data: { name, amount } });
+  const o = await recalcCharges(before.orderId);
+  await audit(`Sửa ${chargeLabel(before.amount)} (${before.name}) → ${chargeLabel(amount)} (${name})`, o.customerName, `/admin/don/${o.id}`);
+  revalidatePath("/admin", "layout");
+}
+
+export async function deleteOrderCharge(fd: FormData) {
+  await requireAdmin();
+  const c = await prisma.orderCharge.delete({ where: { id: str(fd, "id") } });
+  const o = await recalcCharges(c.orderId);
+  await audit(`Xóa ${chargeLabel(c.amount)}: ${c.name}`, o.customerName, `/admin/don/${o.id}`);
+  revalidatePath("/admin", "layout");
 }
 
 export async function deleteOrder(fd: FormData) {
