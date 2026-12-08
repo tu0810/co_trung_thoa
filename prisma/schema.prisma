@@ -27,6 +27,7 @@ model Ingredient {
   dishes      DishIngredient[]
   purchases   PurchaseLine[]
   stockCounts StockCount[]
+  extras      ShoppingExtra[]
   trackStock  Boolean           @default(false) // đồ khô, để lâu: theo dõi tồn kho
   wastePct    Int               @default(0) // % hao hụt sơ chế: lượng mua = định mức / (1 - wastePct/100)
   createdAt   DateTime          @default(now())
@@ -303,4 +304,21 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// Đồ đi chợ thêm ngoài định mức món (đồ lẻ, vật dụng, phát sinh). Không cần tạo nguyên liệu trước:
+// tên trùng nguyên liệu có sẵn thì tự nối; tên mới thì khi lưu phiếu nhập mới thêm vào danh mục.
+model ShoppingExtra {
+  id           String      @id @default(cuid())
+  date         DateTime // 00:00 UTC ngày đi chợ
+  name         String
+  unit         String
+  quantity     Float
+  price        Int         @default(0) // đơn giá ước tính
+  ingredientId String?
+  ingredient   Ingredient? @relation(fields: [ingredientId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+
+  @@index([date])
+  @@index([ingredientId])
 }
