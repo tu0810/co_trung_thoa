@@ -2,11 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireStaff } from "@/lib/auth";
+import { requireAdmin, requireStaff, staffRole } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { syncDayPrices } from "@/lib/purchases";
 import { findIngredientByName, linkExtras } from "@/lib/shopping";
-import { dayStr, toDay, todayStr } from "@/lib/utils";
+import { dayStr, fmtDate, toDay, todayStr } from "@/lib/utils";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 /** Tiền "15.000" -> 15000 */
@@ -96,13 +96,99 @@ export async function savePurchase(_: PurchaseState, fd: FormData): Promise<Purc
   redirect(`/admin/nhap?tu=${dayStr(date)}&den=${dayStr(date)}`);
 }
 
+/** Xóa phiếu (kèm các dòng), tính lại giá ngày. Công nợ, sổ quỹ, tồn kho, lãi đều tính từ phiếu nên tự đúng. */
+async function removePurchase(id: string) {
+  const p = await prisma.purchase.findUnique({ where: { id }, include: { lines: { include: { ingredient: true } }, supplier: true } });
+  if (!p) return null;
+  await prisma.purchase.delete({ where: { id } });
+  await syncDayPrices(p.lines.map((l) => ({ ingredientId: l.ingredientId, date: p.date })));
+  await audit(`Xóa phiếu nhập ngày ${fmtDate(p.date)}: ${p.total.toLocaleString("vi-VN")} đ`, `${p.supplier?.name ?? "Mua lẻ"}: ${p.lines.map((l) => l.ingredient.name).join(", ")}`);
+  refresh();
+  return p;
+}
+
 export async function deletePurchase(fd: FormData) {
   await requireAdmin();
-  const p = await prisma.purchase.delete({ where: { id: str(fd, "id") }, include: { lines: true, supplier: true } });
-  await audit(`Xóa phiếu nhập ${p.total.toLocaleString("vi-VN")} đ`, p.supplier?.name ?? "Mua lẻ");
-  await syncDayPrices(p.lines.map((l) => ({ ingredientId: l.ingredientId, date: p.date })));
-  refresh();
+  await removePurchase(str(fd, "id"));
   redirect("/admin/nhap");
+}
+
+// ---------- Sửa / xóa nhanh ngay trên trang Đi chợ (không chuyển trang) ----------
+export type Result = { error?: string; notice?: string };
+const NO_STAFF = { error: "Bạn không có quyền sửa phiếu nhập." };
+const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(toDay(s).getTime());
+
+/**
+ * Sau khi đổi dòng: tổng phiếu = Σ dòng. Mua lẻ thì trả ngay = tổng.
+ * Có nhà cung cấp: trả ngay không vượt tổng mới (tránh tự sinh "trả dư").
+ */
+async function recalc(purchaseId: string) {
+  const p = await prisma.purchase.findUniqueOrThrow({ where: { id: purchaseId }, include: { lines: true } });
+  const total = p.lines.reduce((s, l) => s + l.amount, 0);
+  const paidNow = p.supplierId ? Math.min(p.paidNow, total) : total;
+  await prisma.purchase.update({ where: { id: p.id }, data: { total, paidNow } });
+  return { before: p.paidNow, paidNow, total };
+}
+
+/** Sửa số lượng / thành tiền 1 dòng phiếu */
+export async function updatePurchaseLine(fd: FormData): Promise<Result> {
+  if (!(await staffRole())) return NO_STAFF;
+  const quantity = qty(fd.get("qty"));
+  const amount = money(fd.get("amount"));
+  if (!(quantity > 0)) return { error: "Số lượng phải lớn hơn 0." };
+  if (amount <= 0) return { error: "Nhập thành tiền lớn hơn 0." };
+  const l = await prisma.purchaseLine.findUnique({ where: { id: str(fd, "id") }, include: { ingredient: true, purchase: true } });
+  if (!l) return { error: "Dòng này không còn, tải lại trang." };
+  await prisma.purchaseLine.update({ where: { id: l.id }, data: { quantity, amount, unitPrice: Math.round(amount / quantity) } });
+  const r = await recalc(l.purchaseId);
+  await syncDayPrices([{ ingredientId: l.ingredientId, date: l.purchase.date }]);
+  const u = l.ingredient.unit;
+  await audit(`Sửa dòng phiếu nhập ngày ${fmtDate(l.purchase.date)}`, `${l.ingredient.name}: ${l.quantity} ${u} ${l.amount.toLocaleString("vi-VN")} đ → ${quantity} ${u} ${amount.toLocaleString("vi-VN")} đ`, `/admin/nhap/${l.purchaseId}`);
+  refresh();
+  return r.paidNow < r.before ? { notice: `Trả ngay giảm còn ${r.paidNow.toLocaleString("vi-VN")} đ cho bằng tổng phiếu.` } : {};
+}
+
+/** Xóa 1 dòng phiếu. Dòng cuối cùng thì phải xóa cả phiếu (chỉ chủ). */
+export async function deletePurchaseLine(fd: FormData): Promise<Result> {
+  if (!(await staffRole())) return NO_STAFF;
+  const l = await prisma.purchaseLine.findUnique({ where: { id: str(fd, "id") }, include: { ingredient: true, purchase: { include: { _count: { select: { lines: true } } } } } });
+  if (!l) return {};
+  if (l.purchase._count.lines <= 1) return { error: "Phiếu chỉ còn dòng này. Muốn bỏ thì xóa cả phiếu." };
+  await prisma.purchaseLine.delete({ where: { id: l.id } });
+  const r = await recalc(l.purchaseId);
+  await syncDayPrices([{ ingredientId: l.ingredientId, date: l.purchase.date }]);
+  await audit(`Xóa dòng phiếu nhập ngày ${fmtDate(l.purchase.date)}`, `${l.ingredient.name} ${l.quantity} ${l.ingredient.unit}, ${l.amount.toLocaleString("vi-VN")} đ`, `/admin/nhap/${l.purchaseId}`);
+  refresh();
+  return r.paidNow < r.before ? { notice: `Trả ngay giảm còn ${r.paidNow.toLocaleString("vi-VN")} đ cho bằng tổng phiếu.` } : {};
+}
+
+/** Sửa ngày mua, mua cho cỗ ngày, tính cho đám của 1 phiếu */
+export async function updatePurchaseInfo(fd: FormData): Promise<Result> {
+  if (!(await staffRole())) return NO_STAFF;
+  const p = await prisma.purchase.findUnique({ where: { id: str(fd, "id") }, include: { lines: true } });
+  if (!p) return { error: "Phiếu không còn, tải lại trang." };
+  if (!isDay(str(fd, "date"))) return { error: "Ngày mua không hợp lệ." };
+  if (!isDay(str(fd, "forDate"))) return { error: "Ngày cỗ không hợp lệ." };
+  const date = toDay(str(fd, "date"));
+  const orderId = str(fd, "orderId") || null;
+  const order = orderId ? await prisma.order.findUnique({ where: { id: orderId } }) : null;
+  if (orderId && !order) return { error: "Đám đã chọn không còn." };
+  const forDate = order?.eventDate ?? toDay(str(fd, "forDate"));
+  await prisma.purchase.update({ where: { id: p.id }, data: { date, forDate, orderId: order?.id ?? null } });
+  // Đổi ngày mua thì giá ngày cũ và ngày mới đều phải tính lại
+  if (date.getTime() !== p.date.getTime())
+    await syncDayPrices(p.lines.flatMap((l) => [{ ingredientId: l.ingredientId, date: p.date }, { ingredientId: l.ingredientId, date }]));
+  const was = `mua ${fmtDate(p.date)}, cho cỗ ${fmtDate(p.forDate ?? p.date)}`;
+  await audit("Sửa ngày/đám phiếu nhập", `${was} → mua ${fmtDate(date)}, cho cỗ ${fmtDate(forDate)}${order ? `, đám ${order.customerName}` : ""}`, `/admin/nhap/${p.id}`);
+  refresh();
+  return {};
+}
+
+/** Xóa cả phiếu từ trang Đi chợ (chỉ chủ) */
+export async function deletePurchaseQuick(fd: FormData): Promise<Result> {
+  if ((await staffRole()) !== "ADMIN") return { error: "Chỉ chủ mới xóa được cả phiếu nhập." };
+  await removePurchase(str(fd, "id"));
+  return {};
 }
 
 // ---------- Nhà cung cấp ----------

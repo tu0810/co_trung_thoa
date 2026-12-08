@@ -1,10 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff, staffRole } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { latestPrices } from "@/lib/cost";
-import { toDay } from "@/lib/utils";
-import { linkExtras, norm } from "@/lib/shopping";
+import { dayStr, toDay } from "@/lib/utils";
+import { findIngredientByName, linkExtras, norm } from "@/lib/shopping";
 
 export type ExtraState = { error?: string; added?: number; at?: number };
 
@@ -70,12 +71,51 @@ export async function addExtras(_: ExtraState, fd: FormData): Promise<ExtraState
     } else existing.push(await prisma.shoppingExtra.create({ data: d }));
   }
   await linkExtras();
+  await audit(`Thêm ${data.length} đồ đi chợ ngày ${date.split("-").reverse().join("/")}`, data.map((d) => `${d.name} ${d.quantity} ${d.unit}`).join(", "), `/admin/di-cho?ngay=${date}`);
   revalidatePath("/admin", "layout");
   return { added: data.length, at: Date.now() };
 }
 
-export async function deleteExtra(fd: FormData) {
-  await requireStaff();
-  await prisma.shoppingExtra.deleteMany({ where: { id: String(fd.get("id") ?? "") } });
+export type Result = { error?: string };
+const NO_RIGHT = { error: "Bạn không có quyền sửa danh sách đi chợ." };
+const show = (e: { name: string; quantity: number; unit: string }) => `${e.name} ${String(e.quantity).replace(".", ",")} ${e.unit}`;
+
+/** Sửa 1 đồ thêm tay: tên, số lượng, đơn vị, giá ước tính */
+export async function updateExtra(fd: FormData): Promise<Result> {
+  if (!(await staffRole())) return NO_RIGHT;
+  const id = String(fd.get("id") ?? "");
+  const name = String(fd.get("name") ?? "").trim().replace(/\s+/g, " ");
+  const quantity = toNum(String(fd.get("qty") ?? ""));
+  let unit = String(fd.get("unit") ?? "").trim();
+  const price = toMoney(String(fd.get("price") ?? ""));
+  if (!name) return { error: "Nhập tên đồ cần mua." };
+  if (!(quantity > 0)) return { error: "Số lượng phải lớn hơn 0." };
+  const old = await prisma.shoppingExtra.findUnique({ where: { id } });
+  if (!old) return { error: "Món này đã bị xóa, tải lại trang." };
+
+  // Tên trùng nguyên liệu có sẵn: phải cùng đơn vị, nối luôn vào nguyên liệu
+  const ing = await findIngredientByName(name);
+  if (ing) {
+    if (unit && norm(unit) !== norm(ing.unit)) return { error: `"${ing.name}" trong danh mục tính theo ${ing.unit}, hãy nhập số lượng theo ${ing.unit}.` };
+    unit = ing.unit;
+  } else if (!unit) return { error: "Nhập đơn vị (kg, bó, gói...)." };
+
+  // Không để 2 dòng cùng tên, cùng đơn vị trong một ngày
+  const dup = (await prisma.shoppingExtra.findMany({ where: { date: old.date, id: { not: id } } })).find((e) => norm(e.name) === norm(ing?.name ?? name) && norm(e.unit) === norm(unit));
+  if (dup) return { error: `Ngày này đã có "${dup.name}" (${dup.unit}). Sửa số lượng dòng đó hoặc xóa bớt một dòng.` };
+
+  const e = await prisma.shoppingExtra.update({ where: { id }, data: { name: ing?.name ?? name, unit, quantity, price, ingredientId: ing?.id ?? null } });
+  await audit("Sửa đồ đi chợ", `${show(old)} → ${show(e)}${e.price !== old.price ? `, giá ${e.price.toLocaleString("vi-VN")} đ` : ""}`, `/admin/di-cho?ngay=${dayStr(e.date)}`);
   revalidatePath("/admin", "layout");
+  return {};
+}
+
+export async function deleteExtra(fd: FormData): Promise<Result> {
+  if (!(await staffRole())) return NO_RIGHT;
+  const e = await prisma.shoppingExtra.findUnique({ where: { id: String(fd.get("id") ?? "") } });
+  if (!e) return {}; // đã xóa rồi
+  await prisma.shoppingExtra.delete({ where: { id: e.id } });
+  await audit("Xóa đồ đi chợ", show(e), `/admin/di-cho?ngay=${dayStr(e.date)}`);
+  revalidatePath("/admin", "layout");
+  return {};
 }

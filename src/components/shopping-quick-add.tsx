@@ -1,12 +1,14 @@
 "use client";
-import { useId, useRef, useState, useTransition } from "react";
-import { Plus, X } from "lucide-react";
-import { addExtras, deleteExtra } from "@/app/actions/shopping";
+import { useId, useRef, useState } from "react";
+import { ensureFresh } from "@/components/fresh-guard";
+import { Plus } from "lucide-react";
+import { addExtras } from "@/app/actions/shopping";
+import { ExtraRow } from "@/components/shopping-edit";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
-import { num, vnd } from "@/lib/utils";
+import { num } from "@/lib/utils";
 
 type Ing = { name: string; unit: string; price: number };
 type Extra = { id: string; name: string; unit: string; quantity: number; price: number };
@@ -16,7 +18,8 @@ type Extra = { id: string; name: string; unit: string; quantity: number; price: 
  * Tên chưa có trong danh mục vẫn thêm được (mua tự do), không cần tạo nguyên liệu trước.
  */
 export function ShoppingQuickAdd({ date, ingredients, extras }: { date: string; ingredients: Ing[]; extras: Extra[] }) {
-  const [pending, start] = useTransition();
+  const [pending, setPending] = useState(false);
+  const start = (f: () => Promise<void>) => { setPending(true); f().finally(() => setPending(false)); };
   const [error, setError] = useState("");
   const listId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -38,6 +41,7 @@ export function ShoppingQuickAdd({ date, ingredients, extras }: { date: string; 
       setError(r.error ?? "");
       if (r.error) return;
       setName(""); setQty(""); setUnit(""); setPrice(null); setBulk("");
+      ensureFresh();
       nameRef.current?.focus();
     });
   };
@@ -87,17 +91,12 @@ export function ShoppingQuickAdd({ date, ingredients, extras }: { date: string; 
       </form>
 
       {extras.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {extras.map((e) => (
-            <li key={e.id} className="flex items-center gap-1 rounded-full border bg-amber-50 py-0.5 pl-3 pr-1 text-sm">
-              <span>{e.name} · {num(e.quantity)} {e.unit}{e.price ? ` · ${vnd(e.price)}` : ""}</span>
-              <form action={deleteExtra}>
-                <input type="hidden" name="id" value={e.id} />
-                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" aria-label={`Bỏ ${e.name}`}><X size={14} /></Button>
-              </form>
-            </li>
-          ))}
-        </ul>
+        <div>
+          <div className="mb-1 text-sm text-slate-600">Đồ đã thêm ({extras.length}) · bấm bút để sửa, thùng rác để xóa</div>
+          <ul className="divide-y rounded-lg border">
+            {extras.map((e) => <ExtraRow key={e.id} e={e} listId={listId} />)}
+          </ul>
+        </div>
       )}
     </Card>
   );
