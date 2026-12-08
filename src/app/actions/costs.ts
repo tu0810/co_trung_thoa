@@ -22,6 +22,16 @@ export async function addExpense(fd: FormData) {
   refresh();
 }
 
+export async function updateExpense(fd: FormData) {
+  await requireAdmin();
+  const amount = money(fd, "amount");
+  const category = str(fd, "category");
+  if (!category || amount <= 0) return;
+  const e = await prisma.expense.update({ where: { id: str(fd, "id") }, data: { date: day(fd), category, amount, note: str(fd, "note") || null } });
+  await audit(`Sửa chi phí chung: ${e.category} ${vnd(e.amount)}`, undefined, "/admin/chi-phi");
+  refresh();
+}
+
 export async function deleteExpense(fd: FormData) {
   await requireAdmin();
   const e = await prisma.expense.delete({ where: { id: str(fd, "id") } });

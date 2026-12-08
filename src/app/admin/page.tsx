@@ -58,10 +58,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     row.revenue += r; row.cost += c; row.other += e; row.profit += r - c - e;
     rows.set(k, row);
   }
-  const profit = revenue - cost - other;
+  // Chi phí chung + công thợ không gắn cỗ nào: trừ vào lãi theo ngày phát sinh
+  const range = { gte: toDay(tu), lte: toDay(den) };
+  const [generals, looseShifts] = await Promise.all([
+    prisma.expense.findMany({ where: { date: range }, select: { date: true, amount: true } }),
+    prisma.workShift.findMany({ where: { date: range, orderId: null }, select: { date: true, amount: true } }),
+  ]);
+  let general = 0;
+  for (const g of [...generals, ...looseShifts]) {
+    general += g.amount;
+    const k = bucket(g.date, by);
+    const row = rows.get(k) ?? { label: bucketLabel(k, by), revenue: 0, cost: 0, other: 0, profit: 0 };
+    row.other += g.amount; row.profit -= g.amount;
+    rows.set(k, row);
+  }
+  const profit = revenue - cost - other - general;
   // Tiền chợ thực chi: tổng phiếu nhập trong khoảng ngày (chỉ có từ khi bắt đầu nhập phiếu)
   const [spent, supplierDebt] = await Promise.all([
-    prisma.purchase.aggregate({ where: { date: { gte: toDay(tu), lte: toDay(den) } }, _sum: { total: true } }).then((r) => r._sum.total ?? 0),
+    prisma.purchase.aggregate({ where: { date: range }, _sum: { total: true } }).then((r) => r._sum.total ?? 0),
     supplierBalances(null, null).then((l) => l.reduce((s, x) => s + Math.max(0, x.closing), 0)),
   ]);
 
@@ -81,8 +95,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ["Doanh thu", revenue, "text-brand-700"],
     ["Tiền hàng (theo định mức)", cost, "text-amber-600"],
     ["Tiền chợ thực chi (phiếu nhập)", spent, "text-slate-700"],
-    ["Chi phí khác", other, "text-slate-600"],
-    ["Lãi", profit, profit >= 0 ? "text-green-700" : "text-brand-700"],
+    ["Chi phí trong đơn + công thợ", other, "text-slate-600"],
+    ["Chi phí chung + công không gắn cỗ", general, "text-slate-600"],
+    ["Lãi ròng", profit, profit >= 0 ? "text-green-700" : "text-brand-700"],
+    ["Khách còn nợ", debt, "text-brand-700"],
     ["Đang nợ nhà cung cấp", supplierDebt, "text-brand-700"],
   ] as const;
 
@@ -181,7 +197,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {orders.filter((o) => o.status !== "HUY").length} đơn (đã cọc + hoàn thành) · {mam} mâm · biên lãi {revenue ? Math.round((profit / revenue) * 100) : 0}%
       </p>
 
-      <Card className="p-4"><RevenueChart data={[...rows.values()]} /></Card>
+      <Card className="p-4"><RevenueChart data={[...rows].sort(([a], [b]) => a.localeCompare(b)).map(([, r]) => r)} /></Card>
     </div>
   );
 }
