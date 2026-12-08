@@ -30,8 +30,11 @@ export async function createBackup() {
 }
 
 /** Tự sao lưu nếu bản mới nhất đã quá 24 giờ. Lỗi thì bỏ qua, không làm hỏng trang. */
+// Chỉ kiểm tra thư mục sao lưu tối đa 10 phút/lần, không phải mỗi lần mở trang
+let lastCheck = 0;
 export async function autoBackup() {
-  if (!isSqlite()) return;
+  if (!isSqlite() || Date.now() - lastCheck < 10 * 60 * 1000) return;
+  lastCheck = Date.now();
   try {
     const last = (await listBackups())[0];
     if (!last || Date.now() - last.at.getTime() > 24 * 3600 * 1000) await createBackup();

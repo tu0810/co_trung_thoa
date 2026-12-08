@@ -69,6 +69,7 @@ model DishIngredient {
   quantity     Float
 
   @@unique([dishId, ingredientId])
+  @@index([ingredientId])
 }
 
 model MamTemplate {
@@ -91,6 +92,7 @@ model MamTemplateDish {
   dish       Dish        @relation(fields: [dishId], references: [id], onDelete: Restrict)
 
   @@unique([templateId, dishId])
+  @@index([dishId])
 }
 
 model Order {
@@ -119,6 +121,9 @@ model Order {
   createdAt    DateTime          @default(now())
 
   @@index([eventDate])
+  @@index([status, eventDate])
+  @@index([templateId])
+  @@index([userId])
 }
 
 model OrderDish {
@@ -129,6 +134,7 @@ model OrderDish {
   dish    Dish   @relation(fields: [dishId], references: [id], onDelete: Restrict)
 
   @@unique([orderId, dishId])
+  @@index([dishId])
 }
 
 // Chi phí phát sinh: nhân công, thuê bàn ghế, vận chuyển...
@@ -138,6 +144,8 @@ model OrderExpense {
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
   name    String
   amount  Int
+
+  @@index([orderId])
 }
 
 // ---------- Nhập hàng & công nợ nhà cung cấp ----------
@@ -167,6 +175,7 @@ model Purchase {
   createdAt  DateTime       @default(now())
 
   @@index([date])
+  @@index([supplierId])
 }
 
 model PurchaseLine {
@@ -178,6 +187,9 @@ model PurchaseLine {
   quantity     Float // theo đơn vị của nguyên liệu
   amount       Int // thành tiền
   unitPrice    Int // = amount / quantity
+
+  @@index([purchaseId])
+  @@index([ingredientId])
 }
 
 // Một lần trả tiền cho nhà cung cấp, không gắn với phiếu nào
@@ -191,6 +203,7 @@ model SupplierPayment {
   createdAt  DateTime @default(now())
 
   @@index([date])
+  @@index([supplierId])
 }
 
 // ---------- Thu tiền khách ----------
@@ -208,6 +221,7 @@ model CustomerPayment {
   createdAt DateTime @default(now())
 
   @@index([date])
+  @@index([orderId])
 }
 
 // ---------- Chi phí chung (không thuộc đơn nào) ----------
@@ -249,6 +263,8 @@ model WorkShift {
   createdAt DateTime @default(now())
 
   @@index([date])
+  @@index([workerId])
+  @@index([orderId])
 }
 
 model WorkerPayment {
@@ -261,6 +277,7 @@ model WorkerPayment {
   createdAt DateTime @default(now())
 
   @@index([date])
+  @@index([workerId])
 }
 
 // ---------- Tồn kho: kiểm kê = số lượng thực còn cuối ngày đó ----------

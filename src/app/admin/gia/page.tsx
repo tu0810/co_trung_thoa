@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Table, Td, Th } from "@/components/ui/table";
+import { GetForm } from "@/components/get-form";
 
 /** Bảng giá: mỗi nguyên liệu một dòng, giá mới nhất lấy từ phiếu nhập (hoặc giá sửa tay) */
 export default async function PricesPage({ searchParams }: { searchParams: Promise<{ q?: string; loi?: string }> }) {
@@ -30,10 +31,10 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
         Giá tự cập nhật mỗi khi bạn lưu phiếu nhập. Chỉ sửa tay khi không mua mà vẫn muốn báo giá theo giá chợ mới; giá sửa tay tính cho hôm nay. Đơn đã chốt giá vốn không bị ảnh hưởng.
       </p>
       {loi && <p className="rounded bg-brand-50 p-2 text-sm text-brand-800">{loi}</p>}
-      <form className="flex gap-2">
+      <GetForm className="flex gap-2">
         <Input name="q" defaultValue={q} placeholder="Tìm nguyên liệu" className="max-w-xs" />
         <Button variant="outline">Tìm</Button>
-      </form>
+      </GetForm>
       <Table>
         <thead><tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th className="text-right">Giá mới nhất</Th><Th>Cập nhật</Th><Th className="text-right">So lần trước</Th><Th>Sửa giá hôm nay</Th></tr></thead>
         <tbody>

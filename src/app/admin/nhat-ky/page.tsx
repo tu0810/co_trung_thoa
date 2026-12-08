@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
+import { GetForm } from "@/components/get-form";
 
 const time = (d: Date) => new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ").split(" ").map((x, i) => (i ? x : x.split("-").reverse().join("/"))).join(" ");
 
@@ -18,7 +19,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
     <div className="max-w-5xl space-y-4">
       <h1 className="text-2xl font-bold">Nhật ký thao tác</h1>
       <p className="text-sm text-slate-600">Ghi lại ai thu tiền, sửa đơn, nhập hàng, trả nợ, chấm công, đổi tài khoản. Hiện 300 dòng mới nhất.</p>
-      <form className="flex gap-2"><Input name="q" defaultValue={q} placeholder="Tìm theo người, việc, tên khách" className="max-w-sm" /><Button variant="outline">Tìm</Button></form>
+      <GetForm className="flex gap-2"><Input name="q" defaultValue={q} placeholder="Tìm theo người, việc, tên khách" className="max-w-sm" /><Button variant="outline">Tìm</Button></GetForm>
       {logs.length === 0 ? <p className="text-slate-600">Chưa có thao tác nào được ghi.</p> : (
         <Table>
           <thead><tr><Th>Lúc</Th><Th>Người</Th><Th>Việc</Th><Th>Chi tiết</Th></tr></thead>

@@ -23,6 +23,18 @@ Seed lại từ đầu: `npm run db:seed` (xoá sạch dữ liệu cũ).
 
 **Sau khi kéo code mới về** (có thay đổi cấu trúc dữ liệu): tắt web rồi chạy `npm run db:upgrade`. Lệnh này thêm bảng mới và chuyển dữ liệu cũ, chạy lại nhiều lần vẫn an toàn, không xóa dữ liệu.
 
+## Chạy bản nhanh (production) khi dùng thật
+
+`npm run dev` là chế độ lập trình: mỗi trang được biên dịch lại khi mở lần đầu nên rất chậm (vài giây mỗi trang). Khi dùng thật hãy chạy bản production, nhanh hơn khoảng 10 lần:
+
+```bash
+# tắt npm run dev trước (Ctrl+C)
+npm run db:upgrade   # chỉ cần khi vừa kéo code mới, an toàn với dữ liệu cũ
+npm run prod         # build rồi chạy ở http://localhost:3000
+```
+
+Lần sau không đổi code thì chỉ cần `npm start` (không phải build lại). Sửa code xong thì chạy lại `npm run prod`.
+
 ## Dùng PostgreSQL thay SQLite
 
 1. `prisma/schema.prisma`: đổi `provider = "sqlite"` → `provider = "postgresql"`.

@@ -4,6 +4,7 @@ import { ACTIVE_STATUSES, debtOf, fmtDate, vnd } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
+import { GetForm } from "@/components/get-form";
 
 /** Khách hàng: gộp các đơn theo số điện thoại để biết khách quen, tổng đã đặt và còn nợ */
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; no?: string }> }) {
@@ -29,11 +30,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Khách hàng</h1>
-      <form className="flex flex-wrap items-center gap-2">
+      <GetForm className="flex flex-wrap items-center gap-2">
         <Input name="q" defaultValue={q} placeholder="Tên / SĐT" className="max-w-xs" />
         <label className="flex h-9 items-center gap-1 text-sm"><input type="checkbox" name="no" value="1" defaultChecked={!!no} /> Chỉ khách còn nợ</label>
         <Button>Tìm</Button>
-      </form>
+      </GetForm>
       <p className="text-sm text-slate-600">
         {rows.length} khách · đã đặt (đã cọc + hoàn thành) <b>{vnd(sum("total"))}</b> · đã thu <b>{vnd(sum("received"))}</b> · còn nợ <b className="text-brand-700">{vnd(sum("debt"))}</b>
       </p>
