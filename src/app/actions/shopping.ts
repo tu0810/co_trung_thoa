@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth";
 import { latestPrices } from "@/lib/cost";
 import { toDay } from "@/lib/utils";
+import { linkExtras, norm } from "@/lib/shopping";
 
 export type ExtraState = { error?: string; added?: number; at?: number };
 
@@ -40,12 +41,15 @@ export async function addExtras(_: ExtraState, fd: FormData): Promise<ExtraState
   if (!raw.length || !raw[0].name) return { error: "Nhập tên đồ cần mua." };
 
   const [ings, prices] = await Promise.all([prisma.ingredient.findMany({ select: { id: true, name: true, unit: true } }), latestPrices()]);
-  const byName = new Map(ings.map((i) => [i.name.toLowerCase(), i]));
+  const byName = new Map(ings.map((i) => [norm(i.name), i]));
   const data = [];
   for (const [n, r] of raw.entries()) {
     if (!r.name) continue;
     if (r.qty <= 0) return { error: `Dòng ${n + 1}: số lượng phải lớn hơn 0.` };
-    const ing = byName.get(r.name.toLowerCase());
+    const ing = byName.get(norm(r.name));
+    // Nguyên liệu có sẵn mà gõ đơn vị khác (vd danh mục tính kg, gõ "bó"): không tự đổi đơn vị được, báo để sửa
+    if (ing && r.unit && norm(r.unit) !== norm(ing.unit))
+      return { error: `Dòng ${n + 1}: "${ing.name}" trong danh mục tính theo ${ing.unit}, hãy nhập số lượng theo ${ing.unit}.` };
     data.push({
       date: toDay(date),
       name: ing?.name ?? r.name,
@@ -59,12 +63,13 @@ export async function addExtras(_: ExtraState, fd: FormData): Promise<ExtraState
   // Món đã có trong ngày (cùng tên, cùng đơn vị) thì cộng dồn số lượng thay vì thêm dòng trùng
   const existing = await prisma.shoppingExtra.findMany({ where: { date: toDay(date) } });
   for (const d of data) {
-    const same = existing.find((e) => e.name.toLowerCase() === d.name.toLowerCase() && e.unit === d.unit);
+    const same = existing.find((e) => norm(e.name) === norm(d.name) && norm(e.unit) === norm(d.unit));
     if (same) {
       same.quantity += d.quantity;
       await prisma.shoppingExtra.update({ where: { id: same.id }, data: { quantity: same.quantity, ...(d.price ? { price: d.price } : {}) } });
     } else existing.push(await prisma.shoppingExtra.create({ data: d }));
   }
+  await linkExtras();
   revalidatePath("/admin", "layout");
   return { added: data.length, at: Date.now() };
 }

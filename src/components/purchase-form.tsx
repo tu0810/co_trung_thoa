@@ -13,16 +13,20 @@ export type Line = { ingId: string; name: string; unit: string; qty: string; pri
 type Props = {
   ingredients: Ing[];
   suppliers: { id: string; name: string }[];
-  initial: { id?: string; date: string; supplierId: string; note: string; paidNow: number; lines: Line[] };
+  orders: { id: string; date: string; label: string }[];
+  initial: { id?: string; date: string; forDate: string; orderId: string; supplierId: string; note: string; paidNow: number; lines: Line[] };
 };
 
 const num = (s: string) => Number(s.trim().replace(",", ".")) || 0;
 const empty = (): Line => ({ ingId: "", name: "", unit: "", qty: "", price: null, amount: null });
 
-export function PurchaseForm({ ingredients, suppliers, initial }: Props) {
+export function PurchaseForm({ ingredients, suppliers, orders, initial }: Props) {
   const [state, action, pending] = useActionState(savePurchase, {});
   const listId = useId();
   const [date, setDate] = useState(initial.date);
+  const [forDate, setForDate] = useState(initial.forDate);
+  const [orderId, setOrderId] = useState(initial.orderId);
+  const dayOrders = orders.filter((o) => o.date === forDate);
   const [supplierId, setSupplierId] = useState(initial.supplierId);
   const [newSupplier, setNewSupplier] = useState("");
   const [note, setNote] = useState(initial.note);
@@ -74,7 +78,18 @@ export function PurchaseForm({ ingredients, suppliers, initial }: Props) {
       <datalist id={listId}>{ingredients.map((i) => <option key={i.id} value={i.name}>{i.unit}</option>)}</datalist>
 
       <Card className="grid gap-4 p-4 sm:grid-cols-3">
-        <div><Label htmlFor="date">Ngày nhập</Label><Input id="date" type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
+        <div><Label htmlFor="date">Ngày mua</Label><Input id="date" type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
+        <div>
+          <Label htmlFor="forDate">Mua cho cỗ ngày</Label>
+          <Input id="forDate" type="date" name="forDate" value={forDate} onChange={(e) => { setForDate(e.target.value); setOrderId(""); }} required />
+        </div>
+        <div>
+          <Label htmlFor="orderId">Tính cho đám</Label>
+          <Select id="orderId" name="orderId" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+            <option value="">{dayOrders.length > 1 ? `Chia cho ${dayOrders.length} đám trong ngày` : dayOrders.length ? "Đám trong ngày" : "Không gắn đám (hàng chung, đồ khô)"}</option>
+            {dayOrders.map((o) => <option key={o.id} value={o.id}>Riêng: {o.label}</option>)}
+          </Select>
+        </div>
         <div>
           <Label htmlFor="supplierId">Nhập của</Label>
           <Select id="supplierId" name="supplierId" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>

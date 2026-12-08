@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { costCalculator } from "@/lib/cost";
+import { profitReport, sumBy } from "@/lib/profit";
 import { mamByDay } from "@/lib/orders";
 import { supplierBalances } from "@/lib/purchases";
-import { MONEY_STATUSES, orderMoney } from "@/lib/finance";
 import { getSession } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 import { site } from "@/config/site";
@@ -52,17 +51,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const today = toDay(todayStr());
   const soon = toDay(addDays(todayStr(), 30));
   // Chạy mọi truy vấn cùng lúc thay vì lần lượt
-  const [orders, calc, generals, looseShifts, spent, supplierDebt, fresh, upcoming, active, load] = await Promise.all([
-    prisma.order.findMany({
-      where: { status: { in: MONEY_STATUSES }, eventDate: range },
-      include: { dishes: { select: { dishId: true } }, expenses: { select: { amount: true } }, shifts: { select: { amount: true } } },
-      orderBy: { eventDate: "asc" },
-    }),
-    costCalculator(),
-    // Chi phí chung + công thợ không gắn cỗ nào: trừ vào lãi theo ngày phát sinh
-    prisma.expense.findMany({ where: { date: range }, select: { date: true, amount: true } }),
-    prisma.workShift.findMany({ where: { date: range, orderId: null }, select: { date: true, amount: true } }),
-    // Tiền chợ thực chi: tổng phiếu nhập trong khoảng ngày (chỉ có từ khi bắt đầu nhập phiếu)
+  const [report, spent, supplierDebt, fresh, upcoming, active, load] = await Promise.all([
+    // Lãi từng đám + chi phí chung: cùng cách tính với Báo cáo
+    profitReport(toDay(tu), toDay(den)),
+    // Tiền chợ thực chi: tổng phiếu nhập theo ngày mua (gồm cả hàng vào kho)
     prisma.purchase.aggregate({ where: { date: range }, _sum: { total: true } }).then((r) => r._sum.total ?? 0),
     supplierBalances(null, null).then((l) => l.reduce((s, x) => s + Math.max(0, x.closing), 0)),
     prisma.order.findMany({ where: { status: "MOI" }, orderBy: { createdAt: "asc" } }),
@@ -71,37 +63,26 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     mamByDay(today, toDay(addDays(todayStr(), 365))),
   ]);
 
-  const rows = new Map<string, { label: string; revenue: number; cost: number; other: number; profit: number }>();
-  let revenue = 0, cost = 0, other = 0, mam = 0;
-  for (const o of orders) {
-    // Đơn đã chốt dùng giá vốn cố định; đơn hủy chỉ tính tiền cọc giữ lại
-    const { revenue: r, cost: c, other: e } = orderMoney(o, calc.perMam);
-    revenue += r; cost += c; other += e; if (o.status !== "HUY") mam += o.mamCount;
-    const k = bucket(o.eventDate, by);
-    const row = rows.get(k) ?? { label: bucketLabel(k, by), revenue: 0, cost: 0, other: 0, profit: 0 };
-    row.revenue += r; row.cost += c; row.other += e; row.profit += r - c - e;
-    rows.set(k, row);
-  }
-  let general = 0;
-  for (const g of [...generals, ...looseShifts]) {
-    general += g.amount;
-    const k = bucket(g.date, by);
-    const row = rows.get(k) ?? { label: bucketLabel(k, by), revenue: 0, cost: 0, other: 0, profit: 0 };
-    row.other += g.amount; row.profit -= g.amount;
-    rows.set(k, row);
-  }
-  const profit = revenue - cost - other - general;
+  const orders = report.orders;
+  const mam = orders.filter((o) => o.status !== "HUY").reduce((s, o) => s + o.mamCount, 0);
+  const t = sumBy(report, () => "all").get("all");
+  const revenue = t?.revenue ?? 0, profit = t?.profit ?? 0;
+  const rows = [...sumBy(report, (d) => bucket(d, by))].map(([k, x]) => ({
+    k, label: bucketLabel(k, by), revenue: x.revenue, cost: x.ingredient + x.accessory,
+    other: x.labor + x.other + x.general + x.looseLabor + x.unassigned, profit: x.profit,
+  }));
   const debtors = active.filter((o) => debtOf(o) > 0);
   const debt = debtors.reduce((s, o) => s + debtOf(o), 0);
   const overloaded = [...load].filter(([, n]) => n > site.maxMamPerDay).sort();
 
   const tiles = [
     ["Doanh thu", revenue, "text-brand-700"],
-    ["Tiền hàng (theo định mức)", cost, "text-amber-600"],
-    ["Tiền chợ thực chi (phiếu nhập)", spent, "text-slate-700"],
-    ["Chi phí trong đơn + công thợ", other, "text-slate-600"],
-    ["Chi phí chung + công không gắn cỗ", general, "text-slate-600"],
+    ["Nguyên liệu", t?.ingredient ?? 0, "text-amber-600"],
+    ["Phụ kiện, đồ thêm", t?.accessory ?? 0, "text-amber-600"],
+    ["Công thợ + chi phí trong đơn", (t?.labor ?? 0) + (t?.other ?? 0), "text-slate-600"],
+    ["Chi phí chung, công và hàng không gắn cỗ", (t?.general ?? 0) + (t?.looseLabor ?? 0) + (t?.unassigned ?? 0), "text-slate-600"],
     ["Lãi ròng", profit, profit >= 0 ? "text-green-700" : "text-brand-700"],
+    ["Tiền chợ thực chi (phiếu nhập)", spent, "text-slate-700"],
     ["Khách còn nợ", debt, "text-brand-700"],
     ["Đang nợ nhà cung cấp", supplierDebt, "text-brand-700"],
   ] as const;
@@ -201,7 +182,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {orders.filter((o) => o.status !== "HUY").length} đơn (đã cọc + hoàn thành) · {mam} mâm · biên lãi {revenue ? Math.round((profit / revenue) * 100) : 0}%
       </p>
 
-      <Card className="p-4"><RevenueChart data={[...rows].sort(([a], [b]) => a.localeCompare(b)).map(([, r]) => r)} /></Card>
+      <Card className="p-4"><RevenueChart data={rows.sort((a, b) => a.k.localeCompare(b.k))} /></Card>
     </div>
   );
 }

@@ -22,7 +22,8 @@ export default async function NewPurchase({ searchParams }: { searchParams: Prom
   return (
     <div className="max-w-5xl space-y-5">
       <h1 className="text-2xl font-bold">Tạo phiếu nhập</h1>
-      <PurchaseForm {...data} initial={{ date, supplierId: sp.ncc ?? "", note: "", paidNow: 0, lines }} />
+      {/* Ngày mua = hôm nay; mua cho cỗ ngày = ngày của danh sách đi chợ (mua trước hôm cỗ vẫn tính đúng) */}
+      <PurchaseForm {...data} initial={{ date: todayStr(), forDate: date, orderId: "", supplierId: sp.ncc ?? "", note: "", paidNow: 0, lines }} />
     </div>
   );
 }

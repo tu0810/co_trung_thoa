@@ -11,7 +11,7 @@ export default async function EditPurchase({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const p = await prisma.purchase.findUnique({ where: { id }, include: { lines: { include: { ingredient: true } } } });
   if (!p) notFound();
-  const data = await purchaseFormData();
+  const data = await purchaseFormData(p.orderId);
   // Nhà đã ngừng dùng vẫn phải hiện trong phiếu cũ của nhà đó
   if (p.supplierId && !data.suppliers.some((s) => s.id === p.supplierId)) {
     const s = await prisma.supplier.findUniqueOrThrow({ where: { id: p.supplierId } });
@@ -25,6 +25,8 @@ export default async function EditPurchase({ params }: { params: Promise<{ id: s
         initial={{
           id: p.id,
           date: dayStr(p.date),
+          forDate: dayStr(p.forDate ?? p.date),
+          orderId: p.orderId ?? "",
           supplierId: p.supplierId ?? "",
           note: p.note ?? "",
           paidNow: p.supplierId ? p.paidNow : 0,

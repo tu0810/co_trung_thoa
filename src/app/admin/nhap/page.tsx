@@ -19,13 +19,18 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         date: { ...(tu ? { gte: toDay(tu) } : {}), ...(den ? { lte: toDay(den) } : {}) },
         ...(ncc === "le" ? { supplierId: null } : ncc ? { supplierId: ncc } : {}),
       },
-      include: { supplier: true, lines: { include: { ingredient: true } } },
+      include: { supplier: true, order: { select: { customerName: true } }, lines: { include: { ingredient: true } } },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     }),
   ]);
   const total = list.reduce((s, p) => s + p.total, 0);
   const owed = list.reduce((s, p) => s + (p.supplierId ? p.total - p.paidNow : 0), 0);
-  const summary = (p: (typeof list)[number]) => p.lines.map((l) => l.ingredient.name).join(", ");
+  // Kèm "cho cỗ ngày / đám" khi khác ngày mua hoặc mua riêng cho đám
+  const summary = (p: (typeof list)[number]) => {
+    const forDay = p.forDate && p.forDate.getTime() !== p.date.getTime() ? `cho cỗ ${fmtDate(p.forDate)}` : "";
+    const tag = [forDay, p.order ? `đám ${p.order.customerName}` : ""].filter(Boolean).join(", ");
+    return (tag ? `[${tag}] ` : "") + p.lines.map((l) => l.ingredient.name).join(", ");
+  };
 
   return (
     <div className="space-y-5">

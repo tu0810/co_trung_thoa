@@ -52,10 +52,20 @@ export async function supplierBalances(from: Date | null, to: Date | null) {
   return suppliers.map((s) => ({ ...s, ...map.get(s.id)! }));
 }
 
-/** Số lượng đã nhập trong ngày ("YYYY-MM-DD") theo nguyên liệu */
+/** Điều kiện lọc phiếu theo ngày cỗ (phiếu cũ chưa có forDate thì lấy ngày nhập) */
+export const forDateWhere = (d: Date | { gte?: Date; lte?: Date }) => ({ OR: [{ forDate: d }, { forDate: null, date: d }] });
+
+/**
+ * Số lượng đã mua cho cỗ ngày ("YYYY-MM-DD") theo nguyên liệu, kể cả mua từ hôm trước.
+ * early = phần mua trước ngày đó (đã nằm trong số tồn kho tính đến hết hôm trước, không được trừ hai lần).
+ */
 export async function boughtOn(date: string) {
-  const lines = await prisma.purchaseLine.findMany({ where: { purchase: { date: toDay(date) } } });
-  const m = new Map<string, number>();
-  for (const l of lines) m.set(l.ingredientId, (m.get(l.ingredientId) ?? 0) + l.quantity);
-  return m;
+  const day = toDay(date);
+  const lines = await prisma.purchaseLine.findMany({ where: { purchase: forDateWhere(day) }, include: { purchase: { select: { date: true } } } });
+  const all = new Map<string, number>(), early = new Map<string, number>();
+  for (const l of lines) {
+    all.set(l.ingredientId, (all.get(l.ingredientId) ?? 0) + l.quantity);
+    if (l.purchase.date < day) early.set(l.ingredientId, (early.get(l.ingredientId) ?? 0) + l.quantity);
+  }
+  return { all, early };
 }

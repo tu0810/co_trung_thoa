@@ -45,7 +45,7 @@ export async function shoppingList(day: Date, statuses: string[]) {
     include: { dishes: { include: { dish: { include: { ingredients: { include: { ingredient: true } } } } } } },
     orderBy: { createdAt: "asc" },
   });
-  const prices = await latestPrices();
+  const prices = await latestPrices(day);
   const agg = new Map<string, { id: string; name: string; unit: string; qty: number; price: number }>();
   for (const o of orders)
     for (const od of o.dishes)
