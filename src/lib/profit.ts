@@ -2,7 +2,7 @@ import { prisma } from "./prisma";
 import { costCalculator, latestPrices, wasteFactor } from "./cost";
 import { MONEY_STATUSES } from "./finance";
 import { forDateWhere } from "./purchases";
-import { ACTIVE_STATUSES, dayStr, debtOf } from "./utils";
+import { ACTIVE_STATUSES, dayStr, debtOf, orderTotal } from "./utils";
 
 export type OrderProfit = {
   id: string;
@@ -68,7 +68,7 @@ export async function profitReport(gte: Date, lte: Date) {
     const ids = o.dishes.map((d) => d.dishId);
     rows.set(o.id, {
       id: o.id, customerName: o.customerName, eventDate: o.eventDate, status: o.status, mamCount: o.mamCount,
-      revenue: active ? o.pricePerMam * o.mamCount : Math.max(0, o.deposit + o.paid),
+      revenue: active ? orderTotal(o) : Math.max(0, o.deposit + o.paid),
       stdCost: active ? o.lockedCost ?? Math.round(calc.perMam(ids) * o.mamCount) : 0,
       ingredient: 0, accessory: 0,
       labor: o.shifts.reduce((s, x) => s + x.amount, 0),

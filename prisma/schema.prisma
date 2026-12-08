@@ -107,6 +107,7 @@ model Order {
   pricePerMam  Int // giá bán/mâm (cố định khi tạo/chốt)
   deposit      Int               @default(0) // tổng tiền cọc, tự tính từ payments
   paid         Int               @default(0) // tổng thanh toán thêm, tự tính từ payments (đã trừ hoàn trả)
+  chargeTotal  Int               @default(0) // Σ phụ thu − giảm giá, tự tính từ charges. Tổng đơn = giá × mâm + chargeTotal
   status       String            @default("BAO_GIA") // BAO_GIA | DA_COC | HOAN_THANH | HUY
   note         String?
   lockedCost   Int? // giá vốn (tiền hàng) chốt tại thời điểm chốt đơn
@@ -117,6 +118,7 @@ model Order {
   user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   dishes       OrderDish[]
   expenses     OrderExpense[]
+  charges      OrderCharge[]
   payments     CustomerPayment[]
   shifts       WorkShift[]
   purchases    Purchase[]
@@ -146,6 +148,18 @@ model OrderExpense {
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
   name    String
   amount  Int
+
+  @@index([orderId])
+}
+
+// Phụ thu / giảm giá tính vào tiền khách trả: thuê bàn ghế, rạp, món thêm (số dương), giảm giá khách quen (số âm)
+model OrderCharge {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name      String
+  amount    Int // dương = phụ thu, âm = giảm giá
+  createdAt DateTime @default(now())
 
   @@index([orderId])
 }

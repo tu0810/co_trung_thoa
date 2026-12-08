@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { lastMonths, monthlyReport } from "@/lib/report";
 import { profitReport } from "@/lib/profit";
-import { PAY_KIND, PAY_METHOD, STATUS, dayStr, debtOf, toDay, todayStr } from "@/lib/utils";
+import { PAY_KIND, PAY_METHOD, STATUS, dayStr, debtOf, orderTotal, toDay, todayStr } from "@/lib/utils";
 
 /** File CSV có BOM để Excel mở đúng tiếng Việt */
 function csv(name: string, head: string[], rows: (string | number | null | undefined)[][]) {
@@ -38,8 +38,8 @@ export async function GET(req: Request) {
     }
     case "don": {
       const os = await prisma.order.findMany({ where: { eventDate: date }, include: { template: true, expenses: true, shifts: true }, orderBy: { eventDate: "asc" } });
-      return csv("don-hang", ["Ngày", "Giờ", "Khách", "SĐT", "Địa điểm", "Trạng thái", "Mâm", "Số mâm", "Giá / mâm", "Tổng", "Đã cọc", "Đã thanh toán", "Còn nợ", "Tiền hàng đã chốt", "Chi phí đơn", "Công thợ", "Ghi chú"],
-        os.map((o) => [d(o.eventDate), o.eventTime, o.customerName, o.phone, o.location, STATUS[o.status]?.label, o.template?.name ?? "Tự chọn", o.mamCount, o.pricePerMam, o.pricePerMam * o.mamCount, o.deposit, o.paid, debtOf(o), o.lockedCost, o.expenses.reduce((t, x) => t + x.amount, 0), o.shifts.reduce((t, x) => t + x.amount, 0), o.note]));
+      return csv("don-hang", ["Ngày", "Giờ", "Khách", "SĐT", "Địa điểm", "Trạng thái", "Mâm", "Số mâm", "Giá / mâm", "Phụ thu − giảm giá", "Tổng", "Đã cọc", "Đã thanh toán", "Còn nợ", "Tiền hàng đã chốt", "Chi phí đơn", "Công thợ", "Ghi chú"],
+        os.map((o) => [d(o.eventDate), o.eventTime, o.customerName, o.phone, o.location, STATUS[o.status]?.label, o.template?.name ?? "Tự chọn", o.mamCount, o.pricePerMam, o.chargeTotal, orderTotal(o), o.deposit, o.paid, debtOf(o), o.lockedCost, o.expenses.reduce((t, x) => t + x.amount, 0), o.shifts.reduce((t, x) => t + x.amount, 0), o.note]));
     }
     case "thu-tien": {
       const ps = await prisma.customerPayment.findMany({ where: { date }, include: { order: true }, orderBy: { date: "asc" } });

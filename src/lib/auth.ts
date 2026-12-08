@@ -6,7 +6,8 @@ import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 
 export const authOptions: NextAuthOptions = {
-  session: { strategy: "jwt" },
+  // Phiên 7 ngày; mỗi lần vào trang vẫn kiểm lại tài khoản trong database (getSession, middleware)
+  session: { strategy: "jwt", maxAge: 7 * 24 * 3600 },
   pages: { signIn: "/dang-nhap" },
   providers: [
     Credentials({
@@ -38,8 +39,26 @@ export const authOptions: NextAuthOptions = {
   },
 };
 
-/** Gọi nhiều lần trong 1 request (layout + trang) chỉ giải mã phiên 1 lần */
-export const getSession = cache(() => getServerSession(authOptions));
+/** Quyền hiện tại của tài khoản trong database; null nếu đã bị xóa */
+export async function currentRole(uid: string | undefined) {
+  if (!uid) return null;
+  const u = await prisma.user.findUnique({ where: { id: uid }, select: { role: true } });
+  return u?.role ?? null;
+}
+
+/**
+ * Phiên đăng nhập, quyền lấy lại từ database (bị xóa -> coi như chưa đăng nhập, bị hạ quyền -> mất quyền ngay).
+ * Gọi nhiều lần trong 1 request (layout + trang) chỉ giải mã phiên và hỏi database 1 lần.
+ */
+export const getSession = cache(async () => {
+  const s = await getServerSession(authOptions);
+  if (!s) return null;
+  const u = await prisma.user.findUnique({ where: { id: s.user.id }, select: { name: true, role: true } });
+  if (!u) return null;
+  s.user.role = u.role;
+  s.user.name = u.name;
+  return s;
+});
 
 /** Gọi đầu mỗi server action của chủ */
 export async function requireAdmin() {

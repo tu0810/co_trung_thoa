@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { STATUS, debtOf, fmtDate, toDay, vnd } from "@/lib/utils";
+import { STATUS, debtOf, fmtDate, orderTotal, toDay, vnd } from "@/lib/utils";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
@@ -18,7 +18,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     orderBy: { eventDate: "desc" },
   });
   const rows = orders
-    .map((o) => ({ ...o, total: o.pricePerMam * o.mamCount, debt: debtOf(o) }))
+    .map((o) => ({ ...o, total: orderTotal(o), debt: debtOf(o) }))
     .filter((o) => !no || o.debt > 0);
   const sumDebt = rows.reduce((s, o) => s + Math.max(0, o.debt), 0);
   const live = rows.filter((o) => o.status !== "HUY");

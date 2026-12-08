@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
 import { lastMonths, monthlyReport } from "@/lib/report";
 import { profitReport, sumBy } from "@/lib/profit";
-import { ACTIVE_STATUSES, cn, datePresets, fmtDate, money, qtyStr, toDay, todayStr, vnd } from "@/lib/utils";
+import { ACTIVE_STATUSES, cn, datePresets, fmtDate, money, orderTotal, qtyStr, toDay, todayStr, vnd } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
@@ -36,7 +36,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   for (const o of orders) {
     const k = o.template?.name ?? "Tự chọn món";
     const r = byTpl.get(k) ?? { name: k, orders: 0, mam: 0, revenue: 0, cost: 0 };
-    r.orders++; r.mam += o.mamCount; r.revenue += o.pricePerMam * o.mamCount;
+    r.orders++; r.mam += o.mamCount; r.revenue += orderTotal(o);
     r.cost += o.lockedCost ?? Math.round(calc.perMam(o.dishes.map((d) => d.dishId)) * o.mamCount);
     byTpl.set(k, r);
   }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { ACTIVE_STATUSES, addDays, debtOf, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
+import { ACTIVE_STATUSES, addDays, debtOf, fmtDate, orderTotal, toDay, todayStr, vnd } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PrintButton } from "@/components/print-button";
@@ -12,7 +12,7 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
   const ngay = /^\d{4}-\d{2}-\d{2}$/.test(sp.ngay ?? "") ? sp.ngay! : todayStr();
   const orders = await prisma.order.findMany({
     where: sp.don ? { id: sp.don } : { eventDate: toDay(ngay), status: { in: ACTIVE_STATUSES } },
-    include: { dishes: { include: { dish: true } } },
+    include: { dishes: { include: { dish: true } }, charges: { orderBy: { createdAt: "asc" } } },
   });
   // Đơn có giờ lên trước, sớm trước
   orders.sort((a, b) => (a.eventTime ?? "99").localeCompare(b.eventTime ?? "99"));
@@ -86,8 +86,13 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
             </dl>
             <h3 className="mt-4 font-semibold">Mỗi mâm {o.dishes.length} món</h3>
             <ol className="mt-1 list-inside list-decimal text-sm leading-7 sm:columns-2">{o.dishes.map(({ dish }) => <li key={dish.id}>{dish.name}</li>)}</ol>
+            {o.charges.length > 0 && (
+              <ul className="mt-3 text-sm">
+                {o.charges.map((c) => <li key={c.id}>{c.amount < 0 ? "Giảm giá" : "Phụ thu"}: {c.name} {c.amount < 0 ? "−" : "+"}{vnd(Math.abs(c.amount))}</li>)}
+              </ul>
+            )}
             <div className="mt-4 flex flex-wrap justify-between gap-3 border-t pt-3 text-sm">
-              <span>Tổng {vnd(o.pricePerMam * o.mamCount)} · đã thu {vnd(o.deposit + o.paid)}</span>
+              <span>Tổng {vnd(orderTotal(o))} · đã thu {vnd(o.deposit + o.paid)}</span>
               <span className="text-base font-bold">{due > 0 ? `Thu khi giao: ${vnd(due)}` : "Đã thu đủ"}</span>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-6 text-center text-sm text-slate-600">

@@ -54,6 +54,9 @@ export const timeOrNull = (s: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? 
 /** Trạng thái được tính là "đơn thật" (vào doanh thu & đi chợ) */
 export const ACTIVE_STATUSES = ["DA_COC", "HOAN_THANH"];
 
+/** Tổng tiền đơn = giá × số mâm + phụ thu − giảm giá */
+export const orderTotal = (o: { pricePerMam: number; mamCount: number; chargeTotal: number }) => o.pricePerMam * o.mamCount + o.chargeTotal;
+
 /** Công nợ: chỉ tính đơn đã cọc / hoàn thành */
-export const debtOf = (o: { status: string; pricePerMam: number; mamCount: number; deposit: number; paid: number }) =>
-  ACTIVE_STATUSES.includes(o.status) ? Math.max(0, o.pricePerMam * o.mamCount - o.deposit - o.paid) : 0;
+export const debtOf = (o: { status: string; pricePerMam: number; mamCount: number; chargeTotal: number; deposit: number; paid: number }) =>
+  ACTIVE_STATUSES.includes(o.status) ? Math.max(0, orderTotal(o) - o.deposit - o.paid) : 0;
