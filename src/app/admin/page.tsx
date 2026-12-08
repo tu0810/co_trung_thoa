@@ -52,16 +52,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const today = toDay(todayStr());
   const soon = toDay(addDays(todayStr(), 30));
   // Chạy mọi truy vấn cùng lúc thay vì lần lượt
-  const [orders, calc, generals, looseShifts, spent, supplierDebt, fresh, upcoming, active, load] = await Promise.all([
+  const [orders, calc, generals, shifts, spent, supplierDebt, fresh, upcoming, active, load] = await Promise.all([
     prisma.order.findMany({
       where: { status: { in: MONEY_STATUSES }, eventDate: range },
-      include: { dishes: { select: { dishId: true } }, expenses: { select: { amount: true } }, shifts: { select: { amount: true } } },
+      include: { dishes: { select: { dishId: true } }, expenses: { select: { amount: true } } },
       orderBy: { eventDate: "asc" },
     }),
     costCalculator(),
-    // Chi phí chung + công thợ không gắn cỗ nào: trừ vào lãi theo ngày phát sinh
+    // Chi phí chung + mọi buổi công thợ: trừ vào lãi theo ngày phát sinh (giống Báo cáo lãi lỗ)
     prisma.expense.findMany({ where: { date: range }, select: { date: true, amount: true } }),
-    prisma.workShift.findMany({ where: { date: range, orderId: null }, select: { date: true, amount: true } }),
+    prisma.workShift.findMany({ where: { date: range }, select: { date: true, amount: true, orderId: true } }),
     // Tiền chợ thực chi: tổng phiếu nhập trong khoảng ngày (chỉ có từ khi bắt đầu nhập phiếu)
     prisma.purchase.aggregate({ where: { date: range }, _sum: { total: true } }).then((r) => r._sum.total ?? 0),
     supplierBalances(null, null).then((l) => l.reduce((s, x) => s + Math.max(0, x.closing), 0)),
@@ -83,8 +83,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     rows.set(k, row);
   }
   let general = 0;
-  for (const g of [...generals, ...looseShifts]) {
-    general += g.amount;
+  for (const g of [...generals, ...shifts]) {
+    // Công gắn cỗ vào "chi phí trong đơn + công thợ", còn lại vào "chi phí chung"
+    if ("orderId" in g && g.orderId) other += g.amount;
+    else general += g.amount;
     const k = bucket(g.date, by);
     const row = rows.get(k) ?? { label: bucketLabel(k, by), revenue: 0, cost: 0, other: 0, profit: 0 };
     row.other += g.amount; row.profit -= g.amount;

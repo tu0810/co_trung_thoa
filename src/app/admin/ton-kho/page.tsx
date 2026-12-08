@@ -22,7 +22,7 @@ export default async function StockPage() {
     <div className="max-w-5xl space-y-5">
       <h1 className="text-2xl font-bold">Tồn kho</h1>
       <p className="max-w-3xl text-sm text-slate-600">
-        Tồn = số kiểm kê gần nhất + hàng nhập sau đó − lượng dùng cho các cỗ đã cọc, hoàn thành sau đó. Thỉnh thoảng đếm lại kho và ghi số thực ở cột Kiểm kho để sửa lệch.
+        Tồn = số kiểm kê gần nhất + hàng nhập sau đó − lượng dùng cho các cỗ đã cọc, hoàn thành sau đó − đồ thêm tay ở danh sách đi chợ. Thỉnh thoảng đếm lại kho và ghi số thực ở cột Kiểm kho để sửa lệch.
         Chọn nguyên liệu cần theo dõi ở trang <Link href="/admin/nguyen-lieu" className="underline">Nguyên liệu</Link>.
       </p>
       {ings.length === 0 ? (

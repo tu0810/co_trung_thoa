@@ -7,6 +7,7 @@ import { saveImage } from "@/lib/upload";
 import { lockOrderCost } from "@/lib/cost";
 import { ACTIVE_STATUSES, STATUS, timeOrNull, toDay, todayStr } from "@/lib/utils";
 import { audit } from "@/lib/audit";
+import { findIngredientByName, linkExtras } from "@/lib/shopping";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 // Số tiền nhập dạng "15.000": bỏ hết dấu ngăn cách, chỉ giữ chữ số
@@ -18,11 +19,20 @@ export async function saveIngredient(fd: FormData) {
   const id = str(fd, "id");
   const data = { name: str(fd, "name"), unit: str(fd, "unit") };
   if (!data.name || !data.unit) return;
-  const dup = await prisma.ingredient.findUnique({ where: { name: data.name } });
-  if (dup && dup.id !== id) redirect(`/admin/nguyen-lieu?loi=${encodeURIComponent(`Đã có nguyên liệu "${data.name}".`)}`);
-  if (id) await prisma.ingredient.update({ where: { id }, data: { ...data, trackStock: fd.get("trackStock") === "on", wastePct: Math.min(90, Math.max(0, int(fd, "wastePct"))) } });
-  else await prisma.ingredient.create({ data });
-  revalidatePath("/admin/nguyen-lieu");
+  const loi = (m: string) => redirect(`/admin/nguyen-lieu?loi=${encodeURIComponent(m)}`);
+  // Không phân biệt hoa thường: "Hành lá" và "hành lá" là một
+  const dup = await findIngredientByName(data.name);
+  if (dup && dup.id !== id) loi(`Đã có nguyên liệu "${dup.name}".`);
+  if (id) {
+    // Đổi đơn vị (vd kg -> gam) làm sai định mức, giá, phiếu nhập, tồn kho cũ vì các số đó vẫn theo đơn vị cũ
+    const cur = await prisma.ingredient.findUniqueOrThrow({ where: { id }, include: { _count: { select: { dishes: true, purchases: true, prices: true, stockCounts: true } } } });
+    const c = cur._count;
+    if (cur.unit.toLowerCase() !== data.unit.toLowerCase() && c.dishes + c.purchases + c.prices + c.stockCounts > 0)
+      loi(`"${cur.name}" đã có định mức, giá hoặc phiếu nhập theo ${cur.unit}, không đổi đơn vị được (số cũ sẽ sai). Muốn dùng đơn vị khác thì tạo nguyên liệu mới.`);
+    await prisma.ingredient.update({ where: { id }, data: { ...data, trackStock: fd.get("trackStock") === "on", wastePct: Math.min(90, Math.max(0, int(fd, "wastePct"))) } });
+  } else await prisma.ingredient.create({ data });
+  await linkExtras();
+  revalidatePath("/admin", "layout");
 }
 
 export async function deleteIngredient(fd: FormData) {

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { syncDayPrices } from "@/lib/purchases";
+import { findIngredientByName, linkExtras } from "@/lib/shopping";
 import { toDay, todayStr } from "@/lib/utils";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -50,18 +51,22 @@ export async function savePurchase(_: PurchaseState, fd: FormData): Promise<Purc
     let ingredientId = ids[i];
     if (!ingredientId) {
       // Nguyên liệu mới: thêm vào danh mục ngay
-      const found = await prisma.ingredient.findUnique({ where: { name: names[i] } });
-      if (found) ingredientId = found.id;
-      else {
+      // Tìm không phân biệt hoa thường để không tạo trùng "Hành lá" / "hành lá"
+      const found = await findIngredientByName(names[i]);
+      if (found) {
+        if (units[i] && units[i].toLowerCase() !== found.unit.toLowerCase())
+          return { error: `Dòng ${i + 1}: "${found.name}" trong danh mục tính theo ${found.unit}, hãy nhập số lượng theo ${found.unit}.` };
+        ingredientId = found.id;
+      } else {
         if (!units[i]) return { error: `Dòng ${i + 1}: "${names[i]}" là nguyên liệu mới, nhập đơn vị (kg, con, bó...).` };
         ingredientId = (await prisma.ingredient.create({ data: { name: names[i], unit: units[i] } })).id;
-        // Đồ thêm tay trong danh sách đi chợ cùng tên: nối vào nguyên liệu vừa tạo
-        await prisma.shoppingExtra.updateMany({ where: { name: names[i], ingredientId: null }, data: { ingredientId } });
       }
     }
     lines.push({ ingredientId, quantity: qtys[i], amount: amounts[i], unitPrice: Math.round(amounts[i] / qtys[i]) });
   }
   if (!lines.length) return { error: "Phiếu cần ít nhất một dòng nguyên liệu." };
+  // Đồ thêm tay trong danh sách đi chợ cùng tên, cùng đơn vị: nối vào nguyên liệu (kể cả nguyên liệu vừa tạo)
+  await linkExtras();
 
   const total = lines.reduce((s, l) => s + l.amount, 0);
   // Mua lẻ không ghi nợ ai, coi như trả đủ
