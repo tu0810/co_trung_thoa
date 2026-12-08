@@ -20,6 +20,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     .map((o) => ({ ...o, total: o.pricePerMam * o.mamCount, debt: debtOf(o) }))
     .filter((o) => !no || o.debt > 0);
   const sumDebt = rows.reduce((s, o) => s + Math.max(0, o.debt), 0);
+  const live = rows.filter((o) => o.status !== "HUY");
+  const sumTotal = live.reduce((s, o) => s + o.total, 0);
+  const sumMam = live.reduce((s, o) => s + o.mamCount, 0);
 
   return (
     <div className="space-y-4">
@@ -40,8 +43,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <div><Label>Đến ngày</Label><Input type="date" name="den" defaultValue={den} /></div>
         <label className="flex h-9 items-center gap-1 text-sm"><input type="checkbox" name="no" value="1" defaultChecked={!!no} /> Chỉ đơn còn nợ</label>
         <Button>Lọc</Button>
+        <a href={`/admin/bao-cao/xuat?loai=don&tu=${tu}&den=${den}`} className={buttonVariants({ variant: "outline" })}>Xuất Excel</a>
       </form>
-      <p className="text-sm text-slate-600">{rows.length} đơn · tổng công nợ: <b className="text-brand-700">{vnd(sumDebt)}</b></p>
+      <p className="text-sm text-slate-600">{rows.length} đơn · {sumMam} mâm · tổng tiền (không tính đơn hủy) <b>{vnd(sumTotal)}</b> · tổng công nợ: <b className="text-brand-700">{vnd(sumDebt)}</b></p>
       <ul className="space-y-3 md:hidden">
         {rows.map((o) => (
           <li key={o.id} className="rounded-xl border p-4">

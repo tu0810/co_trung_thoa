@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { addExpense, deleteExpense } from "@/app/actions/costs";
-import { datePresets, fmtDate, toDay, todayStr, vnd } from "@/lib/utils";
+import { addExpense, updateExpense, deleteExpense } from "@/app/actions/costs";
+import { datePresets, dayStr, toDay, todayStr, vnd } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -47,12 +47,20 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       </div>
       {list.length === 0 ? <p className="text-slate-600">Chưa có khoản nào trong khoảng này.</p> : (
         <Table>
-          <thead><tr><Th>Ngày</Th><Th>Khoản</Th><Th className="text-right">Số tiền</Th><Th>Ghi chú</Th><Th /></tr></thead>
+          <thead><tr><Th>Ngày, khoản, số tiền, ghi chú (sửa xong bấm Lưu)</Th><Th /></tr></thead>
           <tbody>
             {list.map((e) => (
               <tr key={e.id}>
-                <Td className="whitespace-nowrap">{fmtDate(e.date)}</Td><Td>{e.category}</Td>
-                <Td className="whitespace-nowrap text-right font-medium">{vnd(e.amount)}</Td><Td className="text-slate-600">{e.note}</Td>
+                <Td>
+                  <form action={updateExpense} className="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="id" value={e.id} />
+                    <Input type="date" name="date" defaultValue={dayStr(e.date)} required aria-label="Ngày" className="w-40" />
+                    <Input name="category" defaultValue={e.category} list="cats" required aria-label="Khoản" className="w-52" />
+                    <MoneyInput name="amount" defaultValue={e.amount} required aria-label="Số tiền" className="w-36" />
+                    <Input name="note" defaultValue={e.note ?? ""} aria-label="Ghi chú" className="min-w-32 flex-1" />
+                    <Button size="sm" variant="outline">Lưu</Button>
+                  </form>
+                </Td>
                 <Td className="w-14"><form action={deleteExpense}><input type="hidden" name="id" value={e.id} /><ConfirmButton message="Xóa khoản chi này?" size="sm" variant="ghost" className="text-brand-600">Xóa</ConfirmButton></form></Td>
               </tr>
             ))}
