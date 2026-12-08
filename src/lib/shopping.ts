@@ -50,7 +50,7 @@ export type ShopRow = {
 /**
  * Danh sách đi chợ 1 ngày ("YYYY-MM-DD") = định mức món của các đơn + đồ thêm tay.
  * Đồ thêm trùng nguyên liệu thì cộng vào cùng dòng; đồ mới thì thành dòng riêng.
- * Còn thiếu = cần + thêm − đã nhập trong ngày − tồn kho.
+ * Còn thiếu = cần + thêm − đã mua cho cỗ ngày này (kể cả mua hôm trước) − tồn kho.
  */
 export async function shoppingDay(date: string, statuses: string[]) {
   const day = toDay(date);
@@ -76,8 +76,9 @@ export async function shoppingDay(date: string, statuses: string[]) {
   }
   for (const r of rows.values()) {
     if (r.id) {
-      r.bought = bought.get(r.id) ?? 0;
-      r.stock = stock.has(r.id) ? stock.get(r.id)!.qty : null;
+      r.bought = bought.all.get(r.id) ?? 0;
+      // Hàng mua hôm trước cho cỗ này đã nằm trong tồn kho: bỏ ra khỏi tồn để không trừ hai lần
+      r.stock = stock.has(r.id) ? Math.round((stock.get(r.id)!.qty - (bought.early.get(r.id) ?? 0)) * 100) / 100 : null;
     }
     r.missing = r.need + r.extra - r.bought - Math.max(0, r.stock ?? 0);
     r.total = (r.need + r.extra) * r.price;

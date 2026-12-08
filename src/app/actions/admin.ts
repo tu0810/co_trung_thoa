@@ -153,6 +153,8 @@ export async function updateOrder(fd: FormData) {
   const status = data.status;
   const before = await prisma.order.findUniqueOrThrow({ where: { id } });
   await prisma.order.update({ where: { id }, data });
+  // Đổi ngày cỗ: phiếu chợ mua riêng cho đám này đi theo
+  if (before.eventDate.getTime() !== data.eventDate.getTime()) await prisma.purchase.updateMany({ where: { orderId: id }, data: { forDate: data.eventDate } });
   if (before.status !== status) await audit(`Đổi trạng thái: ${STATUS[before.status]?.label} → ${STATUS[status]?.label}`, before.customerName, `/admin/don/${id}`);
   else await audit("Sửa đơn", before.customerName, `/admin/don/${id}`);
   // Chốt đơn (đã cọc / hoàn thành) lần đầu -> lưu cố định giá vốn theo giá lúc đó

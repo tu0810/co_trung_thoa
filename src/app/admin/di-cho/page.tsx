@@ -94,7 +94,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
               </tr>
             </tbody>
           </Table>
-          <p className="text-xs text-slate-500">Cần = Σ (định mức món cho 1 mâm × số mâm) các đơn trong ngày, đã cộng hao hụt sơ chế, cộng đồ thêm tay (nhãn &quot;thêm&quot;). Tồn kho chỉ tính đồ có bật theo dõi tồn. Đã nhập = số lượng trên phiếu nhập cùng ngày; dòng đã đủ hiện ✓ và mờ đi. Đơn giá lấy theo giá gần nhất tính đến ngày này (ngày đã nhập hàng thì là giá nhập), đồ chưa có giá lấy giá ước tính gõ tay. Đồ thêm tay trùng tên nhưng khác đơn vị với nguyên liệu thì không cộng chung.</p>
+          <p className="text-xs text-slate-500">Cần = Σ (định mức món cho 1 mâm × số mâm) các đơn trong ngày, đã cộng hao hụt sơ chế, cộng đồ thêm tay (nhãn &quot;thêm&quot;). Tồn kho chỉ tính đồ có bật theo dõi tồn. Đã nhập = số lượng trên các phiếu nhập &quot;mua cho cỗ ngày&quot; này, kể cả mua từ hôm trước; dòng đã đủ hiện ✓ và mờ đi. Đơn giá lấy theo giá gần nhất tính đến ngày này (ngày đã nhập hàng thì là giá nhập), đồ chưa có giá lấy giá ước tính gõ tay. Đồ thêm tay trùng tên nhưng khác đơn vị với nguyên liệu thì không cộng chung.</p>
         </>
       )}
     </div>

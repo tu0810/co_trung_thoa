@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { lastMonths, monthlyReport } from "@/lib/report";
+import { profitReport } from "@/lib/profit";
 import { PAY_KIND, PAY_METHOD, STATUS, dayStr, debtOf, toDay, todayStr } from "@/lib/utils";
 
 /** File CSV có BOM để Excel mở đúng tiếng Việt */
@@ -27,8 +28,13 @@ export async function GET(req: Request) {
   switch (u.get("loai")) {
     case "thang": {
       const rows = await monthlyReport(lastMonths(todayStr().slice(0, 7), 12));
-      return csv("lai-lo-theo-thang", ["Tháng", "Số cỗ", "Số mâm", "Doanh thu", "Tiền hàng định mức", "Tiền chợ thực chi", "Chi phí đơn", "Công thợ", "Chi phí chung", "Lãi định mức", "Lãi thực", "Tiền khách trả"],
-        rows.map((r) => [r.month, r.orders, r.mam, r.revenue, r.stdCost, r.bought, r.orderExp, r.labor, r.general, r.stdProfit, r.realProfit, r.cashIn]));
+      return csv("lai-lo-theo-thang", ["Tháng", "Số cỗ", "Số mâm", "Doanh thu", "Nguyên liệu", "Phụ kiện", "Công thợ", "Chi phí đơn", "Chi phí chung", "Lãi", "Tiền hàng định mức", "Lãi định mức", "Tiền chợ thực chi", "Tiền khách trả"],
+        rows.map((r) => [r.month, r.orders, r.mam, r.revenue, r.ingredient, r.accessory, r.labor + r.looseLabor, r.other, r.general + r.unassigned, r.profit, r.stdCost, r.stdProfit, r.bought, r.cashIn]));
+    }
+    case "lai-dam": {
+      const r = await profitReport(toDay(tu || "2000-01-01"), toDay(den || "2100-01-01"));
+      return csv("lai-tung-dam", ["Ngày cỗ", "Khách", "Trạng thái", "Số mâm", "Doanh thu", "Nguyên liệu", "Theo phiếu chợ", "Phụ kiện", "Công thợ", "Chi phí khác", "Lãi"],
+        r.orders.map((o) => [d(o.eventDate), o.customerName, STATUS[o.status]?.label, o.mamCount, o.revenue, o.ingredient, o.real ? "Có" : "Định mức", o.accessory, o.labor, o.other, o.profit]));
     }
     case "don": {
       const os = await prisma.order.findMany({ where: { eventDate: date }, include: { template: true, expenses: true, shifts: true }, orderBy: { eventDate: "asc" } });

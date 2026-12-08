@@ -6,7 +6,7 @@ import { requireAdmin, requireStaff } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { syncDayPrices } from "@/lib/purchases";
 import { findIngredientByName, linkExtras } from "@/lib/shopping";
-import { toDay, todayStr } from "@/lib/utils";
+import { dayStr, toDay, todayStr } from "@/lib/utils";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 /** Tiền "15.000" -> 15000 */
@@ -68,10 +68,15 @@ export async function savePurchase(_: PurchaseState, fd: FormData): Promise<Purc
   // Đồ thêm tay trong danh sách đi chợ cùng tên, cùng đơn vị: nối vào nguyên liệu (kể cả nguyên liệu vừa tạo)
   await linkExtras();
 
+  // Mua cho cỗ ngày nào / đám nào (mua hôm trước cho cỗ hôm sau vẫn tính đúng)
+  const orderId = str(fd, "orderId") || null;
+  const order = orderId ? await prisma.order.findUnique({ where: { id: orderId } }) : null;
+  const forDate = order?.eventDate ?? (/^\d{4}-\d{2}-\d{2}$/.test(str(fd, "forDate")) ? toDay(str(fd, "forDate")) : date);
+
   const total = lines.reduce((s, l) => s + l.amount, 0);
   // Mua lẻ không ghi nợ ai, coi như trả đủ
   const paidNow = supplierId ? money(fd.get("paidNow")) : total;
-  const data = { date, supplierId, total, paidNow, note: str(fd, "note") || null };
+  const data = { date, forDate, orderId: order?.id ?? null, supplierId, total, paidNow, note: str(fd, "note") || null };
 
   const old = id ? await prisma.purchase.findUnique({ where: { id }, include: { lines: true } }) : null;
   if (id && !old) return { error: "Phiếu không còn tồn tại." };
@@ -88,7 +93,7 @@ export async function savePurchase(_: PurchaseState, fd: FormData): Promise<Purc
   ]);
   await audit(`${old ? "Sửa" : "Tạo"} phiếu nhập ${total.toLocaleString("vi-VN")} đ`, supplierId ? (await prisma.supplier.findUnique({ where: { id: supplierId } }))?.name : "Mua lẻ", `/admin/nhap/${saved.id}`);
   refresh();
-  redirect(`/admin/nhap?tu=${str(fd, "date")}&den=${str(fd, "date")}`);
+  redirect(`/admin/nhap?tu=${dayStr(date)}&den=${dayStr(date)}`);
 }
 
 export async function deletePurchase(fd: FormData) {

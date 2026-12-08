@@ -2,7 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { costCalculator } from "@/lib/cost";
 import { lastMonths, monthlyReport } from "@/lib/report";
-import { ACTIVE_STATUSES, cn, datePresets, money, qtyStr, toDay, todayStr, vnd } from "@/lib/utils";
+import { profitReport, sumBy } from "@/lib/profit";
+import { ACTIVE_STATUSES, cn, datePresets, fmtDate, money, qtyStr, toDay, todayStr, vnd } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
@@ -18,15 +19,16 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const den = sp.den ?? month.den;
   const range = { ...(tu ? { gte: toDay(tu) } : {}), ...(den ? { lte: toDay(den) } : {}) };
   const months = lastMonths(todayStr().slice(0, 7), 12);
-  const [all, orders, lines, calc] = await Promise.all([
+  const [all, orders, lines, calc, perOrder] = await Promise.all([
     monthlyReport(months),
     prisma.order.findMany({ where: { status: { in: ACTIVE_STATUSES }, eventDate: range }, include: { dishes: { include: { dish: true } }, template: true } }),
     prisma.purchaseLine.findMany({ where: { purchase: { date: range } }, include: { ingredient: true, purchase: { include: { supplier: true } } } }),
     costCalculator(),
+    profitReport(toDay(tu || "2000-01-01"), toDay(den || "2100-01-01")),
   ]);
 
   // Bỏ các tháng đầu chưa có số liệu gì
-  const first = all.findIndex((r) => r.revenue || r.bought || r.labor || r.general || r.orderExp || r.cashIn);
+  const first = all.findIndex((r) => r.revenue || r.bought || r.labor || r.general || r.other || r.cashIn);
   const rows = first < 0 ? all.slice(-1) : all.slice(first);
 
   // Theo mâm mẫu
@@ -71,12 +73,13 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <a href="/admin/bao-cao/xuat?loai=thang" className={buttonVariants({ variant: "outline", size: "sm" })}>Xuất Excel</a>
         </div>
         <p className="max-w-3xl text-sm text-slate-600">
-          Doanh thu tính theo ngày cỗ. <b>Lãi thực</b> = doanh thu − tiền chợ theo phiếu nhập − chi phí trong đơn − công thợ − chi phí chung; chỉ có ở tháng đã ghi phiếu nhập.
-          <b> Lãi theo định mức</b> dùng tiền hàng tính từ định mức món thay cho tiền chợ. Hai số lệch nhiều là dấu hiệu hao hụt hoặc định mức chưa đúng.
+          Tính theo ngày cỗ, cộng từ bảng <b>lãi lỗ từng đám</b> bên dưới. <b>Lãi</b> = doanh thu − nguyên liệu − phụ kiện − công thợ − chi phí đơn − chi phí chung (gồm công và hàng mua không gắn cỗ nào).
+          Nguyên liệu lấy theo phiếu chợ của đám; đám chưa có phiếu thì tạm tính theo định mức. <b>Lãi định mức</b> dùng tiền hàng định mức cho mọi đám, lệch nhiều với Lãi là dấu hiệu hao hụt hoặc định mức chưa đúng.
+          <b> Tiền chợ thực chi</b> là tiền phiếu nhập theo ngày mua, kể cả hàng vào kho.
         </p>
         <Table>
           <thead>
-            <tr><Th>Tháng</Th><Th className="text-right">Cỗ / mâm</Th><Th className="text-right">Doanh thu</Th><Th className="text-right">Tiền hàng định mức</Th><Th className="text-right">Tiền chợ thực chi</Th><Th className="text-right">Chi phí đơn</Th><Th className="text-right">Công thợ</Th><Th className="text-right">Chi phí chung</Th><Th className="text-right">Lãi định mức</Th><Th className="text-right">Lãi thực</Th><Th className="text-right">Tiền khách trả</Th></tr>
+            <tr><Th>Tháng</Th><Th className="text-right">Cỗ / mâm</Th><Th className="text-right">Doanh thu</Th><Th className="text-right">Nguyên liệu</Th><Th className="text-right">Phụ kiện</Th><Th className="text-right">Công thợ</Th><Th className="text-right">Chi phí đơn</Th><Th className="text-right">Chi phí chung</Th><Th className="text-right">Lãi</Th><Th className="text-right">Lãi định mức</Th><Th className="text-right">Tiền chợ thực chi</Th><Th className="text-right">Tiền khách trả</Th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -84,13 +87,14 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                 <Td className="whitespace-nowrap font-medium">{r.month.slice(5)}/{r.month.slice(0, 4)}</Td>
                 <Td className={cell}>{r.orders} / {r.mam}</Td>
                 <Td className={cell}>{money(r.revenue)}</Td>
-                <Td className={cell}>{money(r.stdCost)}</Td>
-                <Td className={cell}>{r.bought == null ? "—" : money(r.bought)}</Td>
-                <Td className={cell}>{money(r.orderExp)}</Td>
-                <Td className={cell}>{money(r.labor)}</Td>
-                <Td className={cell}>{money(r.general)}</Td>
+                <Td className={cell}>{money(r.ingredient)}</Td>
+                <Td className={cell}>{money(r.accessory)}</Td>
+                <Td className={cell}>{money(r.labor + r.looseLabor)}</Td>
+                <Td className={cell}>{money(r.other)}</Td>
+                <Td className={cell}>{money(r.general + r.unassigned)}</Td>
+                <Td className={cn(cell, "font-semibold", r.profit < 0 && "text-brand-700")}>{money(r.profit)}</Td>
                 <Td className={cn(cell, r.stdProfit < 0 && "text-brand-700")}>{money(r.stdProfit)}</Td>
-                <Td className={cn(cell, "font-semibold", r.realProfit != null && r.realProfit < 0 && "text-brand-700")}>{r.realProfit == null ? "—" : money(r.realProfit)}</Td>
+                <Td className={cell}>{money(r.bought)}</Td>
                 <Td className={cell}>{money(r.cashIn)}</Td>
               </tr>
             ))}
@@ -104,8 +108,47 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         <RangeFilter tu={tu} den={den} />
         <div className="flex flex-wrap gap-2">
           <span className="self-center text-sm text-slate-600">Xuất Excel:</span>
-          {[["don", "Đơn hàng"], ["thu-tien", "Thu tiền khách"], ["nhap", "Hàng nhập"], ["cong", "Công thợ"], ["chi-phi", "Chi phí chung"]].map(([k, l]) => exportLink(k, l))}
+          {[["lai-dam", "Lãi từng đám"], ["don", "Đơn hàng"], ["thu-tien", "Thu tiền khách"], ["nhap", "Hàng nhập"], ["cong", "Công thợ"], ["chi-phi", "Chi phí chung"]].map(([k, l]) => exportLink(k, l))}
         </div>
+
+        <Card className="p-4">
+          <h3 className="mb-2 font-semibold">Lãi lỗ từng đám</h3>
+          {perOrder.orders.length === 0 ? <p className="text-sm text-slate-600">Không có đám nào trong khoảng này.</p> : (
+            <Table>
+              <thead><tr><Th>Ngày</Th><Th>Khách</Th><Th className="text-right">Mâm</Th><Th className="text-right">Doanh thu</Th><Th className="text-right">Nguyên liệu</Th><Th className="text-right">Phụ kiện</Th><Th className="text-right">Công thợ</Th><Th className="text-right">Chi phí khác</Th><Th className="text-right">Lãi</Th><Th className="text-right">Biên</Th></tr></thead>
+              <tbody>
+                {perOrder.orders.map((o) => (
+                  <tr key={o.id}>
+                    <Td className="whitespace-nowrap">{fmtDate(o.eventDate)}</Td>
+                    <Td><Link href={`/admin/don/${o.id}`} className="font-medium text-brand-700 underline">{o.customerName}</Link>{o.status === "HUY" && <span className="ml-1 text-xs text-slate-500">(hủy)</span>}</Td>
+                    <Td className={cell}>{o.mamCount}</Td>
+                    <Td className={cell}>{money(o.revenue)}</Td>
+                    <Td className={cell}>{money(o.ingredient)}{!o.real && o.ingredient > 0 && <span title="Chưa có phiếu chợ, tạm tính theo định mức" className="ml-1 text-xs text-amber-600">ĐM</span>}{o.real && o.ingredient < o.stdCost / 2 && <span title="Tiền chợ chưa bằng nửa định mức: có thể thiếu phiếu nhập" className="ml-1 text-xs text-brand-700">thiếu phiếu?</span>}</Td>
+                    <Td className={cell}>{money(o.accessory)}</Td>
+                    <Td className={cell}>{money(o.labor)}</Td>
+                    <Td className={cell}>{money(o.other)}</Td>
+                    <Td className={cn(cell, "font-semibold", o.profit < 0 && "text-brand-700")}>{money(o.profit)}</Td>
+                    <Td className={cell}>{pct(o.profit, o.revenue)}</Td>
+                  </tr>
+                ))}
+                {(() => {
+                  const t = sumBy(perOrder, () => "x").get("x")!;
+                  const common = t.general + t.looseLabor + t.unassigned;
+                  return (
+                    <>
+                      {common > 0 && <tr><Td colSpan={8} className="text-right text-slate-600">Chi phí chung, công và hàng không gắn cỗ</Td><Td className={cell}>−{money(common)}</Td><Td /></tr>}
+                      <tr><Td colSpan={3} className="font-semibold">Cộng</Td><Td className={cell}>{money(t.revenue)}</Td><Td className={cell}>{money(t.ingredient)}</Td><Td className={cell}>{money(t.accessory)}</Td><Td className={cell}>{money(t.labor)}</Td><Td className={cell}>{money(t.other)}</Td><Td className={cn(cell, "font-bold", t.profit < 0 && "text-brand-700")}>{money(t.profit)}</Td><Td className={cell}>{pct(t.profit, t.revenue)}</Td></tr>
+                    </>
+                  );
+                })()}
+              </tbody>
+            </Table>
+          )}
+          <p className="mt-2 text-xs text-slate-500">
+            Nguyên liệu, phụ kiện lấy từ phiếu nhập &quot;mua cho cỗ ngày&quot; đó: phiếu chọn riêng đám thì tính hết cho đám, phiếu chung chia cho các đám trong ngày theo tiền hàng định mức.
+            Phụ kiện là hàng không có trong định mức món (đá, túi, ga, đồ thêm tay...). Đồ khô có theo dõi tồn kho tính theo định mức vì lấy từ kho. ĐM = chưa có phiếu chợ, tạm tính theo định mức. &quot;thiếu phiếu?&quot; = tiền chợ chưa bằng nửa định mức, nên ghi đủ phiếu cho ngày cỗ đó.
+          </p>
+        </Card>
 
         <div className="grid gap-4 xl:grid-cols-2">
           <Card className="p-4">

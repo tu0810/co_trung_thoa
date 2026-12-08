@@ -119,6 +119,7 @@ model Order {
   expenses     OrderExpense[]
   payments     CustomerPayment[]
   shifts       WorkShift[]
+  purchases    Purchase[]
   createdAt    DateTime          @default(now())
 
   @@index([eventDate])
@@ -164,9 +165,14 @@ model Supplier {
 }
 
 // Phiếu nhập: một lần mua hàng. Không có nhà cung cấp = mua lẻ, trả ngay đủ tiền.
+// date = ngày mua thật (sổ quỹ, công nợ, giá, tồn kho). forDate = mua cho cỗ ngày nào (đi chợ, chi phí từng đám).
+// orderId: mua riêng cho 1 đám; để trống thì chia cho các đám trong ngày forDate theo tiền hàng định mức.
 model Purchase {
   id         String         @id @default(cuid())
   date       DateTime // 00:00 UTC của ngày nhập
+  forDate    DateTime? // null (phiếu cũ) = date
+  orderId    String?
+  order      Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
   supplierId String?
   supplier   Supplier?      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   total      Int            @default(0) // Σ thành tiền các dòng
@@ -176,6 +182,8 @@ model Purchase {
   createdAt  DateTime       @default(now())
 
   @@index([date])
+  @@index([forDate])
+  @@index([orderId])
   @@index([supplierId])
 }
 

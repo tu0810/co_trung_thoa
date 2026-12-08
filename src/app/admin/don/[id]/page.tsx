@@ -8,6 +8,7 @@ import { site } from "@/config/site";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ACTIVE_STATUSES, PAY_KIND, PAY_METHOD, STATUS, dayStr, fmtDate, todayStr, vnd } from "@/lib/utils";
 import { orderMoney } from "@/lib/finance";
+import { profitReport } from "@/lib/profit";
 import { addCustomerPayment, deleteCustomerPayment } from "@/app/actions/payments";
 import { deleteShift } from "@/app/actions/costs";
 import { ShiftForm } from "@/components/shift-form";
@@ -24,16 +25,21 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
   const { loi } = await searchParams;
   const o = await prisma.order.findUnique({ where: { id }, include: { dishes: true, expenses: true, template: true, payments: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] }, shifts: { include: { worker: true } } } });
   if (!o) notFound();
-  const [dishes, calc, workers] = await Promise.all([
+  const [dishes, calc, workers, report] = await Promise.all([
     prisma.dish.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
     costCalculator(),
     prisma.worker.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    profitReport(o.eventDate, o.eventDate),
   ]);
+  // Lãi của đám: cùng cách tính với Báo cáo (tiền chợ thật nếu đã có phiếu, chưa có thì theo định mức)
+  const pr = report.orders.find((x) => x.id === o.id);
 
   const estCost = Math.round(calc.perMam(o.dishes.map((d) => d.dishId)) * o.mamCount);
-  const { revenue, cost, other, profit } = orderMoney(o, calc.perMam);
+  const { revenue, cost, other } = orderMoney(o, calc.perMam);
   const total = o.pricePerMam * o.mamCount;
   const received = o.deposit + o.paid;
+  // Đơn chưa chốt (mới, báo giá): lãi dự kiến theo định mức để cân nhắc giá
+  const draftProfit = total - estCost - other;
   const debt = total - received;
   // Tổng mâm ngày đó nếu nhận cả đơn này
   const dayMam = ((await mamByDay(o.eventDate, o.eventDate)).get(dayStr(o.eventDate)) ?? 0) + (ACTIVE_STATUSES.includes(o.status) ? 0 : o.mamCount);
@@ -56,12 +62,13 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
         <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-800">Ngày này có {dayMam} mâm tính cả đơn này, quá mức {site.maxMamPerDay} mâm.</p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           [o.status === "HUY" ? "Tiền giữ lại (đơn hủy)" : "Doanh thu", o.status === "HUY" || ACTIVE_STATUSES.includes(o.status) ? revenue : total, "text-brand-700"],
-          [o.lockedCost != null ? "Tiền hàng (đã chốt)" : "Tiền hàng (ước tính)", cost, "text-amber-600"],
-          ["Chi phí khác + công thợ", other, "text-slate-600"],
-          ["Lãi", profit, profit >= 0 ? "text-green-700" : "text-brand-700"],
+          [pr?.real ? "Nguyên liệu (theo phiếu chợ)" : o.lockedCost != null ? "Nguyên liệu (định mức đã chốt)" : "Nguyên liệu (ước tính)", pr ? pr.ingredient : o.status === "HUY" ? cost : estCost, "text-amber-600"],
+          ["Phụ kiện, đồ thêm", pr?.accessory ?? 0, "text-amber-600"],
+          ["Công thợ + chi phí khác", pr ? pr.labor + pr.other : other, "text-slate-600"],
+          [pr ? "Lãi" : "Lãi dự kiến", pr?.profit ?? draftProfit, (pr?.profit ?? draftProfit) >= 0 ? "text-green-700" : "text-brand-700"],
           ["Đã thu / còn phải thu", o.status === "HUY" ? received : debt, "text-brand-700"],
         ].map(([l, v, c]) => (
           <Card key={l as string} className="p-3">
@@ -73,7 +80,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
       {o.lockedCost != null && (
         <form action={relockOrderCost} className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
           <input type="hidden" name="id" value={o.id} />
-          Giá vốn chốt lúc {o.lockedAt ? fmtDate(o.lockedAt) : "?"}. Theo giá hiện tại: {vnd(estCost)}.
+          Tiền hàng định mức chốt lúc {o.lockedAt ? fmtDate(o.lockedAt) : "?"}: {vnd(o.lockedCost)}. Theo giá hiện tại: {vnd(estCost)}.{pr?.real && " Lãi đang tính theo phiếu chợ thật."}
           <Button size="sm" variant="outline">Chốt lại theo giá hiện tại</Button>
         </form>
       )}
